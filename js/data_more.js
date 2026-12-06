@@ -161,8 +161,8 @@ const NEW_CARDS = {
       async play(g, t, v) { await g.buff('pyro', v.n); } },
   },
   schatten: {
-    z_giftnebel: { name: 'Giftnebel', type: 'skill', cost: 1, rar: 'common', art: 'wave', v: { poison: 3 }, up: { poison: 5 }, text: 'Alle: {poison} Gift.',
-      async play(g, t, v) { g.statusAll('poison', v.poison); } },
+    z_drahtschlinge: { name: 'Drahtschlinge', type: 'atk', cost: 1, rar: 'uncommon', tgt: true, art: 'swords', v: { dmg: 5, weak: 2 }, up: { dmg: 8, weak: 2 }, text: 'Verursache {dmg} Schaden. {weak} Schwäche. Ist das Ziel vergiftet: +1 Energie.',
+      async play(g, t, v) { const p = t && t.st.poison > 0; await g.hit(t, v.dmg); g.status(t, 'weak', v.weak); if (p) g.gainEnergy(1); } },
     z_schattenschritt: { name: 'Schattenschritt', type: 'skill', cost: 1, rar: 'uncommon', art: 'eye', v: { draw: 1 }, up: { draw: 2 }, text: 'Ausweichen 1. Ziehe {draw}.',
       async play(g, t, v) { await g.buff('evade', 1); await g.draw(v.draw); } },
     z_todeskuss: { name: 'Todeskuss', type: 'atk', cost: 1, rar: 'rare', tgt: true, art: 'swords', v: { dmg: 6 }, up: { dmg: 9 }, text: 'Verdopple das Gift des Ziels, dann verursache {dmg} Schaden.',

@@ -6,12 +6,13 @@ Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **
 Karten, Ausrüstung und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück, Dauerboni (Relikte) bleiben erhalten.
 
 ## Stand: Stufe 6
+- **Karten-Inszenierung:** Rund 70 Karten zeigen je Epoche, was sie tun – der Mörserschlag feuert wirklich einen Mörser ab, beim Sandsackwall stapeln sich Sandsäcke (sie bleiben stehen, solange der Block hält, und zerfallen danach), Kraftfelder und Firewalls spannen sich als Kuppel auf, Anker und Gravitonhammer stürzen vom Himmel, Artillerie und Mikroraketen regnen auf alle Gegner, Fallen schnappen zu, Spritzen werden gesetzt, Scanner tasten Gegner ab, Stacheldraht und Begleitdrohnen bleiben für den Kampf.
 - **Feinere Figuren:** Alle Figuren haben jetzt Volumen (Licht von oben, Schatten unten, runde Formen mit Glanzlicht), ein weiches Gegenlicht trennt sie vom Hintergrund. Einfärbungen laufen über eine eigene Farbumrechnung und funktionieren damit auch in Safari.
 - **Gegnervarianten:** Normale Gegner unterscheiden sich in Farbton und Größe – kein Goblin gleicht dem anderen.
 - **10 neue Gegner:** Harpyie, Mimik (hinterlässt Gold), Uhrwerkspinne (zerfällt in Spinnlinge), Nietenschütze, Scharfschütze (Laservisier, Kopfschuss), Flammenwerfer, Cyber-Samurai (Parade), Glitchling (zerfällt in Glitch-Bits), Blutparasit (saugt Leben), Leere-Priester
 - **Zweiter Boss je Epoche** mit eigenem Intro: Der Aschedrache, Die Uhrwerk-Matriarchin, General Varga, ORAKEL, Der Sternenfresser. Welcher Boss wartet, steht oben auf der Karte.
 - **Champions:** Eliten (und ab Akt 2 selten auch normale Gegner) tragen ein Affix – Gepanzert, Rasend, Vampirisch, Dornig, Flink, Explosiv, Robust, Verfluchend – mit farbigem Bodenring und Extra-Beute.
-- **14 neue Karten:** je Klasse drei (z. B. Rammbock, Gegenwehr mit Konter, Abpraller, Kaltblütig, Glutschild, Feuerzirkel, Giftnebel, Todeskuss) und zwei Zeitkarten (Zeitbruch betäubt alle Gegner, Äonenklinge trifft einmal je erreichter Epoche)
+- **14 neue Karten:** je Klasse drei (z. B. Rammbock, Gegenwehr mit Konter, Abpraller, Kaltblütig, Glutschild, Feuerzirkel, Drahtschlinge, Todeskuss) und zwei Zeitkarten (Zeitbruch betäubt alle Gegner, Äonenklinge trifft einmal je erreichter Epoche)
 - **6 neue Relikte** (Uhrwerkherz, Dornenreif, Blutstein, Zersprungener Spiegel, Chronometer, Beutesack) und **3 neue Ereignisse** (Blutaltar, Zeitwanderer, Bibliothek)
 
 ## Stufe 5
