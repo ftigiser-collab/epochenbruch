@@ -33,7 +33,7 @@ newRun = async function (cls, ascN = 0) {
   if (asc(7)) r.deck.push({ id: 'zeitnarbe', up: false, uid: uid() });
   save();
   if (unlocked('startrelic')) {
-    const ids = shuffle(Object.keys(RELICS)).slice(0, 3);
+    const ids = shuffle(Object.keys(RELICS).filter(k => !RELICS[k].boss)).slice(0, 3);
     renderTop();
     FX.setScene('map', EP(r.ep).scene);
     setScreen(`<div class="panel center-panel"><div class="ri-small">${UNLOCKS[0].name}</div><h1 class="scr-h glow">Wähle ein Startrelikt</h1>

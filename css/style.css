@@ -635,3 +635,18 @@ button { font-family: inherit; color: inherit; }
 #hand .card { touch-action: none; }
 .m-body { min-height: 0; flex: 1 1 auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .m-btns { flex: none; padding-top: 10px; }
+/* Stufe 7 */
+.map-rule { margin: 4px auto 0; display: block; background: rgba(255,210,122,.1); border: 1px solid rgba(255,210,122,.45); color: #ffe7b0; border-radius: 20px; padding: 3px 12px; font-size: 12px; }
+.boss-loot .trophy { display: flex; gap: 12px; align-items: center; margin: 10px auto; max-width: 360px; padding: 12px; border-radius: 14px; border: 1px solid var(--gold2); background: linear-gradient(135deg, rgba(255,210,122,.18), rgba(140,90,255,.12)); box-shadow: 0 0 30px rgba(255,210,122,.25); animation: scrIn .5s; text-align: left; }
+.boss-loot .t-ic { font-size: 40px; filter: drop-shadow(0 0 12px rgba(255,210,122,.9)); }
+.boss-loot .trophy b { display: block; font-size: 16px; color: var(--gold2); }
+.boss-loot .trophy small { display: block; font-size: 13px; color: #f0e6d0; margin: 2px 0; }
+.boss-loot .trophy i { font-size: 11px; color: #c8b0ff; font-style: normal; }
+.conv-gear { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 13px; margin: 4px 0 10px; color: #e8dcc4; }
+.conv-grid { display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; padding-bottom: 12px; }
+.conv-pair { display: flex; align-items: center; gap: 4px; animation: scrIn .4s both; --cw: 70px; --ch: 98px; }
+.conv-pair .card { --cw: 70px; --ch: 98px; position: relative; flex: none; }
+.conv-pair .conv-old { opacity: .55; filter: saturate(.6); }
+.conv-pair i { color: var(--gold2); font-style: normal; font-size: 18px; }
+.conv-pair .conv-new.changed { box-shadow: 0 0 0 2px rgba(255,210,122,.6), 0 0 14px rgba(255,210,122,.4); }
+.conv-pair.rerolled .conv-new { animation: nudge .3s; }
