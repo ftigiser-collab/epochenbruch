@@ -80,6 +80,8 @@ const CARD_FX = {
   z_todeskuss: ['ambush', 'ambush', 'ambush', 'ambush', 'ambush'],
 };
 
+if (typeof CARD_FX_WL !== 'undefined') for (const id in CARD_FX_WL) { (CARD_FX[id] = CARD_FX[id] || [null, null, null, null, null])[5] = CARD_FX_WL[id]; }
+
 (() => {
   const S = FX.S;
   const U = () => S.u;

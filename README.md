@@ -1,11 +1,18 @@
 # Epochenbruch
 
 2D-Roguelite-Kartenspiel fürs Handy (Browser-PWA, Hochformat, Touch).
-Ein Run führt durch fünf Epochen – Fantasy, Steampunk, Modern Warfare, Cyberpunk, Sci-Fi.
-Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **Epochenbruch**:
-Karten, Ausrüstung und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück, Dauerboni (Relikte) bleiben erhalten.
+Ein Run führt durch sechs Epochen – Fantasy, Steampunk, Modern Warfare, Cyberpunk, Sci-Fi und das postapokalyptische Ödland.
+Deine Klasse bleibt, ihr Deck wandert mit. Am Aktende kommt der **Epochenbruch**: Jede Karte verwandelt sich in ein Gegenstück der neuen Epoche (gleiche Rolle und Seltenheit), Ausrüstung ebenso, Dauerboni bleiben.
 
-## Stand: Stufe 6
+## Stand: Stufe 7
+- **Sechste Epoche – Ödland:** Postapokalypse nach dem großen Knall. Neue Gestalten (Schrott-Paladin, Kopfgeldjäger, Strahlenseher, Plünderer), Kulisse aus Ruinen, Hochstraße und Autowracks, Plünderer, Ghule, Strahlenschaben, Muskelmutanten, Schrottroboter, Strahlenskorpione, Klauenbestie, Bandenkriegsherr, Mini-Boss Wachkoloss Mk. IV, Bosse Der Aufseher und Der Behemoth, eigene Ausrüstung, Karten und Musik, Finisher **Atomschlag** mit Pilzwolke.
+- **Epochenregeln – jede Epoche spielt sich anders:** Glaube (Fantasy), Druck (Steampunk), Deckung (Modern), Quickhack (Cyberpunk), Energieschilde und Schildbatterie (Sci-Fi), Strahlung (Ödland).
+- **Kartentausch statt Zeitsplitter:** Beim Epochenwechsel werden alle Karten zu Gegenstücken der neuen Epoche, drei Umtausche frei wählbar.
+- **Boss-Beute:** Jeder Boss lässt seine eigene Trophäe fallen (starke Dauerboni wie Phylakterion, Drachenherz, Ventil des Kanzlers …) plus Wahl einer legendären Zeitkarte und Extra-Gold.
+- **Schwerer:** Gegner haben 25 % mehr Leben und 20 % mehr Schaden, Bosse zusätzlich mehr Leben.
+- **Finisher** lädt im Verhältnis zur Begegnung (nie mehr unerreichbar), Skelette setzen sich wieder zusammen, Rudeltiere werden gemeinsam stärker.
+
+## Stufe 6
 - **Karten-Inszenierung:** Rund 70 Karten zeigen je Epoche, was sie tun – der Mörserschlag feuert wirklich einen Mörser ab, beim Sandsackwall stapeln sich Sandsäcke (sie bleiben stehen, solange der Block hält, und zerfallen danach), Kraftfelder und Firewalls spannen sich als Kuppel auf, Anker und Gravitonhammer stürzen vom Himmel, Artillerie und Mikroraketen regnen auf alle Gegner, Fallen schnappen zu, Spritzen werden gesetzt, Scanner tasten Gegner ab, Stacheldraht und Begleitdrohnen bleiben für den Kampf.
 - **Feinere Figuren:** Alle Figuren haben jetzt Volumen (Licht von oben, Schatten unten, runde Formen mit Glanzlicht), ein weiches Gegenlicht trennt sie vom Hintergrund. Einfärbungen laufen über eine eigene Farbumrechnung und funktionieren damit auch in Safari.
 - **Gegnervarianten:** Normale Gegner unterscheiden sich in Farbton und Größe – kein Goblin gleicht dem anderen.

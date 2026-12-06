@@ -172,6 +172,7 @@ const SND = (() => {
     steampunk: { bpm: 100, beats: 3, chords: [[45, 52, 57, 60], [40, 47, 56, 62], [38, 45, 53, 57], [40, 47, 52, 56]], pad: 'square', padLp: 900, arp: { wave: 'square', pat: [0, 1, 2, 1, 2, 3], oct: 12, vol: 0.04, lp: 1600 }, drums: { kick: [0], clank: [4, 8] } },
     modern: { bpm: 112, chords: [[40, 47, 52, 55], [36, 43, 48, 52], [38, 45, 50, 54], [35, 42, 47, 51]], pad: 'sawtooth', padLp: 700, arp: { wave: 'sawtooth', pat: [0, 0, 1, 0, 0, 2, 0, 1], oct: 12, vol: 0.05, lp: 1200 }, drums: { kick: [0, 6, 10], snare: [4, 12], hat: [2, 6, 10, 14] } },
     cyberpunk: { bpm: 118, chords: [[41, 48, 53, 56], [37, 44, 49, 53], [44, 51, 56, 60], [39, 46, 51, 55]], pad: 'sawtooth', padLp: 1400, bass8: true, arp: { wave: 'square', pat: [0, 1, 2, 3, 2, 1, 2, 3], oct: 24, vol: 0.04, lp: 3000 }, drums: { kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14] } },
+    wasteland: { bpm: 76, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55]], pad: 'triangle', padLp: 900, arp: { wave: 'triangle', pat: [0, 2, 1, 2, 3, 2], oct: 12, vol: 0.05, lp: 1400 }, drums: { kick: [0, 10], tom: [6], clank: [12] } },
     scifi: { bpm: 70, chords: [[48, 55, 59, 64], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 55, 59]], pad: 'sawtooth', padLp: 600, bell: true, arp: null, drums: { pulse: [0, 8] } },
   };
   let cur = null, pendingSong = null, timer = null, nextBar = 0, barIdx = 0, boss = false;
@@ -187,7 +188,7 @@ const SND = (() => {
   function stopSong() { clearInterval(timer); timer = null; cur = null; }
   function schedule() {
     if (!cur || !META.settings.music) return;
-    const S = SONGS[cur];
+    const S = SONGS[cur] || SONGS.title;
     const bpm = S.bpm * (boss ? 1.12 : 1);
     const beats = S.beats || 4;
     const barLen = 60 / bpm * beats;

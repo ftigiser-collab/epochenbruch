@@ -410,11 +410,11 @@ function showRest() {
   };
   setScreen(`
     <div class="panel bottom">
-      <h1 class="scr-h">${{ fantasy: 'Rast am Feuer', steampunk: 'Druckausgleichskammer', modern: 'Feldlager', cyberpunk: 'Ripperdoc-Hinterzimmer', scifi: 'Med-Bucht' }[r.ep]}</h1>
-      <p class="muted center">${{ fantasy: 'Die Glut knistert. Wofür nutzt du die Nacht?', steampunk: 'Ventile zischen, das Bullauge beschlägt.', modern: 'Funkstille. Zeit zum Durchatmen oder zum Schrauben.', cyberpunk: 'Neonlicht flackert über den OP-Stuhl.', scifi: 'Die Nanobots warten auf Befehle.' }[r.ep]}</p>
+      <h1 class="scr-h">${{ fantasy: 'Rast am Feuer', steampunk: 'Druckausgleichskammer', modern: 'Feldlager', cyberpunk: 'Ripperdoc-Hinterzimmer', scifi: 'Med-Bucht', wasteland: 'Lagerfeuer im Wrack' }[r.ep]}</h1>
+      <p class="muted center">${{ fantasy: 'Die Glut knistert. Wofür nutzt du die Nacht?', steampunk: 'Ventile zischen, das Bullauge beschlägt.', modern: 'Funkstille. Zeit zum Durchatmen oder zum Schrauben.', cyberpunk: 'Neonlicht flackert über den OP-Stuhl.', scifi: 'Die Nanobots warten auf Befehle.', wasteland: 'Der Geigerzähler tickt leise. Eine Dose Bohnen köchelt über dem Feuer.' }[r.ep]}</p>
       <div class="opt-row">
         <button class="opt" id="rest-heal"><span class="o-ic">❤</span><b>Rasten</b><small>Heile ${heal} LP</small></button>
-        <button class="opt" id="rest-smith"><span class="o-ic">⚒</span><b>${{ fantasy: 'Schmieden', steampunk: 'Nachrüsten', modern: 'Modifizieren', cyberpunk: 'Upgraden', scifi: 'Rekalibrieren' }[r.ep]}</b><small>Verbessere eine Karte</small></button>
+        <button class="opt" id="rest-smith"><span class="o-ic">⚒</span><b>${{ fantasy: 'Schmieden', steampunk: 'Nachrüsten', modern: 'Modifizieren', cyberpunk: 'Upgraden', scifi: 'Rekalibrieren', wasteland: 'Zusammenschweißen' }[r.ep]}</b><small>Verbessere eine Karte</small></button>
       </div>
     </div>`, 'rest');
   const leave = () => { FX.hooks.beforeEntities = null; showMap(); };
@@ -454,7 +454,7 @@ function showShop() {
   const removePrice = 75;
   const render = () => {
     setScreen(`
-      <h1 class="scr-h">${{ fantasy: 'Wandernder Händler', steampunk: 'Automatenladen', modern: 'Schwarzmarkt', cyberpunk: 'Hehler im Hinterhof', scifi: 'Quartiermeister' }[r.ep]}</h1>
+      <h1 class="scr-h">${{ fantasy: 'Wandernder Händler', steampunk: 'Automatenladen', modern: 'Schwarzmarkt', cyberpunk: 'Hehler im Hinterhof', scifi: 'Quartiermeister', wasteland: 'Karawane' }[r.ep]}</h1>
       <p class="muted center">„Alles hat seinen Preis – auch die Zeit.“</p>
       <div class="shop-gear">${gearStock.map((x, k) => `<button class="shop-relic gearbuy ${x.sold ? 'sold' : ''}" data-gk="${k}"><span class="ri">${itemInfo(x.id).icon}</span><b>${itemInfo(x.id).name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}</div>
       <div class="shop-cards" id="shop-cards"></div>
@@ -902,7 +902,7 @@ function showFinale() {
   }, i * 400);
   setScreen(`
     <div class="panel center-panel eb-sum">
-      <div class="ri-small">Alle fünf Epochen überstanden</div>
+      <div class="ri-small">Alle Epochen überstanden</div>
       <h1 class="scr-h glow">Der Bruch ist geheilt</h1>
       <div class="finale-forms">${EPOCHS.map((e, i) => `<span style="--c:${e.color}">${formOf(r.cls, e.id).form}</span>`).join('<i>›</i>')}</div>
       <div class="splinter-counter big">◆ <b>${score}</b> <small>Zeitsplitter gesamt</small></div>

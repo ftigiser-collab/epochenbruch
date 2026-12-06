@@ -1049,6 +1049,7 @@ const FX = (() => {
     S, ctx, rnd, clamp, lerp, ease, hexToRgb, glow,
     spawn, burst, ring, shards, smoke, converge, light, beam, halo, slash, text,
     tween, shake, flash, hitstop, slowmo, setScene, resize, hooks,
+    SCENES, sceneState, seeded, ridge, floorPlane, drawStars,
     get parts() { return parts; },
     clear() { parts.length = 0; lights.length = 0; texts.length = 0; beams.length = 0; halos.length = 0; slashes.length = 0; },
   };

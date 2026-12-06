@@ -227,7 +227,7 @@ enemyTurn = async function () {
     const h = hitPoint(e); FX.ring(h.x, h.y, { color: '#8fd8ff', grow: 160, life: 0.4, lw: 2, r0: 20 });
   }
   if (B && ep === 'wasteland') for (const e of alive()) {
-    if (e.def.kind === 'mutant') { e.st.rad = (e.st.rad || 0) + 1; const n = pScale(2); if (e.hp < e.maxHp) { e.hp = Math.min(e.maxHp, e.hp + n); FX.text(e.ent.x, e.ent.y - 60 * u, `☢ +${n}`, { color: '#9aff4a', size: 13 }); } continue; }
+    if (hasPassive(e, 'radeater')) { e.st.rad = (e.st.rad || 0) + 1; const n = pScale(2); if (e.hp < e.maxHp) { e.hp = Math.min(e.maxHp, e.hp + n); FX.text(e.ent.x, e.ent.y - 60 * u, `☢ +${n}`, { color: '#9aff4a', size: 13 }); } continue; }
     const d = Math.floor((e.st.rad || 0) / 3);
     if (d > 0) hitEnemy(e, d, { pierce: true, quiet: true });
   }
@@ -531,3 +531,6 @@ showTauschhaus = async function () { const r = G.run; if (r) { r.pending = null;
 /* Startrelikt-Auswahl ohne Boss-Trophäen */
 UNLOCKS.find(x => x.id === 'heirplus').name = 'Veredelter Übergang';
 UNLOCKS.find(x => x.id === 'heirplus').desc = 'Beim Epochenwechsel werden 2 zufällige Karten verbessert.';
+
+/* Finisher-Schaden passend zu den zäheren Gegnern */
+finisherDmg = function () { return Math.round(55 * EP_SCALE[actIdx()]); };
