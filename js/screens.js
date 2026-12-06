@@ -699,7 +699,7 @@ async function showEpochenbruch() {
     if (ci === chosen) continue;
     const val = splinterValue(ci);
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const col = { start: '#c8c0b0', common: '#9fd0ff', uncommon: '#7aff9a', rare: '#ffd27a' }[CARDS[ci.id].rar];
+    const col = { start: '#c8c0b0', common: '#9fd0ff', uncommon: '#7aff9a', rare: '#ffd27a', legend: '#ff9af0' }[CARDS[ci.id].rar] || '#ffffff';
     melt(el, val, col).then(() => bump(val));
     await wait(160);
   }

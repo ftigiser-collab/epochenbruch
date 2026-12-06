@@ -498,6 +498,7 @@ const FX = (() => {
       grav: 0, drag: 0, grow: 0, rot: 0, vr: 0, alpha: 1, tx: null, ty: null, home: 0, onArrive: null, delay: 0,
     };
     Object.assign(p, o);
+    if (!p.color) p.color = '#ffffff';
     p.max = p.life;
     parts.push(p);
     return p;
@@ -709,7 +710,7 @@ const FX = (() => {
 
   /* ---------- Strahlenkranz ---------- */
   const halos = [];
-  function halo(o) { halos.push(Object.assign({ x: 0, y: 0, r: 160, n: 14, color: '#ffe9a8', life: 1, max: o.life || 1, spin: 0.6, follow: null }, o)); halos[halos.length - 1].max = halos[halos.length - 1].life; }
+  function halo(o) { if (!o.color) delete o.color; halos.push(Object.assign({ x: 0, y: 0, r: 160, n: 14, color: '#ffe9a8', life: 1, max: o.life || 1, spin: 0.6, follow: null }, o)); halos[halos.length - 1].max = halos[halos.length - 1].life; }
   function drawHalos(c, dt) {
     c.globalCompositeOperation = 'lighter';
     for (let i = halos.length - 1; i >= 0; i--) {

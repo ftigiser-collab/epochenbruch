@@ -44,7 +44,7 @@ Object.assign(CARDS, {
 const LEG = obj => { for (const k in obj) Object.assign(obj[k], { cls: 'all', rar: 'legend' }); return obj; };
 Object.assign(CARDS, LEG({
   zeitriss: { name: 'Zeitriss', type: 'skill', cost: 1, art: 'atom', ex: true,
-    v: { draw: 3 }, up: { draw: 4 }, text: 'Ziehe {draw} Karten. Alle Karten kosten in diesem Zug 0. Verbrauchen.',
+    v: { draw: 3 }, up: { draw: 4 }, text: 'Ziehe {draw} Karten. Alle Karten außer Echo-Karten kosten in diesem Zug 0. Verbrauchen.',
     async play(g, t, v) { await g.timeRift(); await g.draw(v.draw); } },
   echoklinge: { name: 'Echoklinge', type: 'atk', cost: 1, tgt: true, art: 'swords', echo: true,
     v: { dmg: 5 }, up: { dmg: 7 }, text: 'Verursache {dmg} Schaden. Kehrt auf die Hand zurück, +3 Schaden je Einsatz.',

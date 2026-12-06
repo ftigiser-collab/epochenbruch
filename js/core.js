@@ -106,7 +106,7 @@ function cardArt(ci) {
 function atkBonus() { return hasGear('w_dmg') ? 3 : 0; }
 function cardCost(ci) {
   if (CARDS[ci.id].unplayable) return 0;
-  if (B && B.freeTurn) return 0;
+  if (B && B.freeTurn && !CARDS[ci.id].echo) return 0;
   const v = cardVals(ci);
   return v.cost !== undefined ? v.cost : CARDS[ci.id].cost;
 }
