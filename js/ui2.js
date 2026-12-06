@@ -246,13 +246,12 @@ function enemyThumb(id, known, w = 84, h = 96) {
   c.save();
   c.translate(w / 2, h - 6 - (def.fly ? 12 : 0));
   c.scale(-k, k);
-  if (known && def.tint) c.filter = def.tint;
-  if (!known) c.filter = 'brightness(0)';
+  FIG._tint = known ? (def.tint ? FIG.parseTint(def.tint) : null) : FIG.parseTint({ sil: true });
   FIG._noEmit = true;
   try { FIG[def.fig](c, { fig: def.fig, x: 0, y: 0, s: 1, face: -1, seed: 1, ox: 0, oy: 0, alpha: 1, sword: 0.35, ep: 'fantasy' }, 1.2); } catch (e) { /* manche Figuren brauchen Kampfzustand */ }
   FIG._noEmit = false;
+  FIG._tint = null;
   c.restore();
-  if (!known) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(70,60,90,0.9)'; c.fillRect(0, 0, w, h); }
   return cv;
 }
 function showArchive(tab = 'enemies') {
@@ -291,7 +290,7 @@ function archEnemies(body) {
           <div class="kv"><span>Rang</span><b>${def.boss ? 'Boss' : def.mini ? 'Mini-Boss' : def.elite ? 'Elite' : 'Gegner'}</b></div>
           <div class="kv"><span>Leben</span><b>${def.hp[0]}–${def.hp[1]}</b><small>wächst mit der Epoche</small></div>
           <div class="kv"><span>Art</span><b>${{ mech: 'Maschine', undead: 'Untot', xeno: 'Fremdwesen' }[def.kind] || 'Lebewesen'}${def.ranged ? ' · Fernkampf' : ''}${def.fly ? ' · fliegt' : ''}</b></div>
-          ${pv ? `<div class="kv"><span>Passiv</span><b style="color:${pv.color}">${pv.name}</b><small>${typeof pv.desc === 'function' ? pv.desc(def.passive) : pv.desc}</small></div>` : ''}</div>`,
+          ${pv ? `<div class="kv"><span>Passiv</span><b style="color:${pv.color}">${pv.name}</b><small>${typeof pv.desc === 'function' ? pv.desc(def.passive.n) : pv.desc}</small></div>` : ''}</div>`,
         [{ label: 'Schließen', value: true }]);
         const big = UI.modal.querySelector('.ar-big');
         if (big) big.appendChild(enemyThumb(id, true, 150, 170));

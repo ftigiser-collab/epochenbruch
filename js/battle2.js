@@ -654,17 +654,28 @@ FX.hooks.overlay = (c, S) => {
     c.strokeText(label, x, y + 30 * u);
     c.fillStyle = col;
     c.fillText(label, x, y + 30 * u);
+    const segs = [];
     const pv = passiveOf(e);
     if (pv && PASSIVES[pv.id]) {
       const P = PASSIVES[pv.id];
-      let pl = P.name + (pv.n && pv.id !== 'enrage' ? ` ${pScale(pv.n)}` : '');
+      segs.push([`✦ ${P.name}${pv.n && pv.id !== 'enrage' ? ` ${pScale(pv.n)}` : ''}`, P.color]);
+    }
+    if (e.affix && typeof AFFIXES !== 'undefined' && AFFIXES[e.affix]) segs.push([`◆ ${AFFIXES[e.affix].name}`, AFFIXES[e.affix].color]);
+    if (segs.length) {
       let ps = 7 * u;
       c.font = `700 ${ps}px "Trebuchet MS", system-ui`;
-      const pw = c.measureText(pl).width;
-      if (pw > slotW) { ps *= slotW / pw; c.font = `700 ${ps}px "Trebuchet MS", system-ui`; }
-      c.strokeText(`✦ ${pl}`, x, y + 39 * u);
-      c.fillStyle = P.color;
-      c.fillText(`✦ ${pl}`, x, y + 39 * u);
+      const gap = 5 * u;
+      let tw = segs.reduce((a, sg) => a + c.measureText(sg[0]).width, 0) + gap * (segs.length - 1);
+      if (tw > slotW) { const k = slotW / tw; ps *= k; tw *= k; c.font = `700 ${ps}px "Trebuchet MS", system-ui`; }
+      c.textAlign = 'left';
+      let cx = x - tw / 2;
+      for (const [txt, col] of segs) {
+        c.strokeText(txt, cx, y + 39 * u);
+        c.fillStyle = col;
+        c.fillText(txt, cx, y + 39 * u);
+        cx += c.measureText(txt).width + gap;
+      }
+      c.textAlign = 'center';
     }
     if (e.stolen) {
       c.font = `800 ${7.5 * u}px "Trebuchet MS", system-ui`;

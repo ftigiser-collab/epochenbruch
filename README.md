@@ -5,7 +5,16 @@ Ein Run führt durch fünf Epochen – Fantasy, Steampunk, Modern Warfare, Cyber
 Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **Epochenbruch**:
 Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück.
 
-## Stand: Stufe 5
+## Stand: Stufe 6
+- **Feinere Figuren:** Alle Figuren haben jetzt Volumen (Licht von oben, Schatten unten, runde Formen mit Glanzlicht), ein weiches Gegenlicht trennt sie vom Hintergrund. Einfärbungen laufen über eine eigene Farbumrechnung und funktionieren damit auch in Safari.
+- **Gegnervarianten:** Normale Gegner unterscheiden sich in Farbton und Größe – kein Goblin gleicht dem anderen.
+- **10 neue Gegner:** Harpyie, Mimik (hinterlässt Gold), Uhrwerkspinne (zerfällt in Spinnlinge), Nietenschütze, Scharfschütze (Laservisier, Kopfschuss), Flammenwerfer, Cyber-Samurai (Parade), Glitchling (zerfällt in Glitch-Bits), Blutparasit (saugt Leben), Leere-Priester
+- **Zweiter Boss je Epoche** mit eigenem Intro: Der Aschedrache, Die Uhrwerk-Matriarchin, General Varga, ORAKEL, Der Sternenfresser. Welcher Boss wartet, steht oben auf der Karte.
+- **Champions:** Eliten (und ab Akt 2 selten auch normale Gegner) tragen ein Affix – Gepanzert, Rasend, Vampirisch, Dornig, Flink, Explosiv, Robust, Verfluchend – mit farbigem Bodenring und Extra-Beute.
+- **14 neue Karten:** je Klasse drei (z. B. Rammbock, Gegenwehr mit Konter, Abpraller, Kaltblütig, Glutschild, Feuerzirkel, Giftnebel, Todeskuss) und zwei Zeitkarten (Zeitbruch betäubt alle Gegner, Äonenklinge trifft einmal je erreichter Epoche)
+- **6 neue Relikte** (Uhrwerkherz, Dornenreif, Blutstein, Zersprungener Spiegel, Chronometer, Beutesack) und **3 neue Ereignisse** (Blutaltar, Zeitwanderer, Bibliothek)
+
+## Stufe 5
 - **Klang:** komplett live erzeugte Soundeffekte (Treffer, Schüsse je Epoche, Zauber, Block, Tode je Gegnertyp, Münzen …), Finisher mit Spannungsaufbau und Einschlag, eigene Musik je Epoche (Boss-Variante schneller), **Vibration** bei Treffern und Explosionen. Ton im Titel, in der Topbar und im Archiv schaltbar.
 - **Kartendetail:** Karte lange drücken → große Ansicht, beide Verbesserungsvarianten, Begriffserklärungen
 - **Schadensvorschau:** Angriffskarte gewählt oder gezogen → Schaden über jedem Gegner, ☠ bei tödlich, abgefangener Block

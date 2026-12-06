@@ -11,7 +11,7 @@ const FIN_PER_HPLOSS = 0.7;
 async function startBattle(kind) {
   const r = G.run;
   const E = ENCOUNTERS[r.ep] || ENCOUNTERS.fantasy;
-  const pool = kind === 'boss' ? E.boss : kind === 'mini' ? (E.mini || E.elite) : kind === 'elite' ? E.elite : (r.floor <= 2 ? E.easy : E.normal);
+  const pool = kind === 'boss' ? (r.bossId && ENEMIES[r.bossId] ? [[r.bossId]] : E.boss) : kind === 'mini' ? (E.mini || E.elite) : kind === 'elite' ? E.elite : (r.floor <= 2 ? E.easy : E.normal);
   const enc = pick(pool);
   const ep = curForm();
   clearScreen();

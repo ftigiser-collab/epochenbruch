@@ -1001,15 +1001,27 @@ const FX = (() => {
     }
     c.globalAlpha = e.alpha === undefined ? 1 : e.alpha;
     if (e.aura && e.aura !== 'none') drawAura(c, e, x, y, sc);
+    if (e.back) {
+      // weiches Gegenlicht trennt die Figur vom Hintergrund
+      const hh = (e.backH || 90) * sc * (e.vs || 1);
+      const pa = c.globalAlpha;
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = pa * (0.16 + Math.sin(S.t * 1.7 + (e.seed || 0)) * 0.03);
+      c.drawImage(glow(e.back), x - hh * 0.55, y - hh * 1.05, hh * 1.1, hh * 1.1);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = pa;
+    }
     c.save();
-    if (e.tint) c.filter = e.tint;
+    if (e.tint && e._tintSrc !== e.tint) { e._tintObj = FIG.parseTint(e.tint); e._tintSrc = e.tint; }
+    FIG._tint = e.tint ? e._tintObj : null;
     c.translate(x, y);
     if (e.rot) c.rotate(e.rot);
-    c.scale(sc * (e.face || 1) * (e.sx || 1), sc * (e.sy || 1));
+    const vs = e.vs || 1;
+    c.scale(sc * vs * (e.face || 1) * (e.sx || 1), sc * vs * (e.sy || 1));
     FIG._flash = e.flash;
     fig(c, e, S.t);
     FIG._flash = 0;
-    c.filter = 'none';
+    FIG._tint = null;
     c.restore();
     c.globalAlpha = 1;
   }

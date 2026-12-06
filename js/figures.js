@@ -5,40 +5,132 @@
    Lokales Koordinatensystem: Füße bei y=0, oben negativ,
    Blickrichtung +x (Gegner werden per face=-1 gespiegelt).
    ========================================================= */
-const FIG = { _flash: 0 };
+const FIG = { _flash: 0, _tint: null, shading: true };
 
 (() => {
-  function rgb(h) {
-    h = h.replace('#', '');
-    const n = parseInt(h, 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  /* ---------- Farben: Einfärbung (Varianten, Mini-Bosse) und Treffer-Aufblitzen ---------- */
+  function parse(col) {
+    if (typeof col !== 'string') return null;
+    if (col[0] === '#') {
+      let h = col.slice(1);
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      if (h.length !== 6) return null;
+      const n = parseInt(h, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
+    }
+    const m = col.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(',').map(Number);
+    return [p[0], p[1], p[2], p[3] === undefined ? 1 : p[3]];
   }
-  const cache = {};
-  function fc(hex) {
-    const f = FIG._flash;
-    if (!f) return hex;
-    const key = hex + (f * 20 | 0);
-    if (cache[key]) return cache[key];
-    const [r, g, b] = rgb(hex);
-    const k = Math.min(1, (f * 20 | 0) / 20);
-    return (cache[key] = `rgb(${(r + (255 - r) * k) | 0},${(g + (255 - g) * k) | 0},${(b + (255 - b) * k) | 0})`);
+  const rgb = h => parse(h) || [255, 255, 255, 1];
+  function hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    let h = 0, s = 0; const l = (mx + mn) / 2;
+    if (mx !== mn) {
+      const d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+  function fromHsl(h, s, l) {
+    if (s === 0) return [l * 255, l * 255, l * 255];
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+  }
+  const str = (r, g, b, a) => a < 1 ? `rgba(${r | 0},${g | 0},${b | 0},${a})` : `rgb(${r | 0},${g | 0},${b | 0})`;
+  let cache = new Map();
+  function fc(col) {
+    const tn = FIG._tint, f = FIG._flash;
+    if (!tn && !f) return col;
+    const fk = f ? (f * 20 | 0) : 0;
+    const key = col + '|' + (tn ? tn.key : '') + '|' + fk;
+    let out = cache.get(key);
+    if (out) return out;
+    const p = parse(col);
+    if (!p) return col;
+    let [r, g, b, a] = p;
+    if (tn) {
+      if (tn.sil) { r = 34; g = 30; b = 46; }
+      else {
+        let [h, s, l] = hsl(r, g, b);
+        h = (h + (tn.h || 0) / 360 + 1) % 1;
+        s = Math.min(1, s * (tn.s === undefined ? 1 : tn.s));
+        [r, g, b] = fromHsl(h, s, l);
+        const k = tn.b === undefined ? 1 : tn.b;
+        r = Math.min(255, r * k); g = Math.min(255, g * k); b = Math.min(255, b * k);
+      }
+    }
+    if (fk) { const k = fk / 20; r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
+    out = str(r, g, b, a);
+    if (cache.size > 6000) cache = new Map();
+    cache.set(key, out);
+    return out;
+  }
+  /* Tönung aus CSS-Filtertext ("hue-rotate(30deg) saturate(1.4) brightness(.8)") */
+  FIG.parseTint = tint => {
+    if (!tint) return null;
+    if (typeof tint === 'object') { if (!tint.key) tint.key = `${tint.h || 0},${tint.s || 1},${tint.b || 1},${tint.sil ? 1 : 0}`; return tint; }
+    const g = re => { const m = tint.match(re); return m ? parseFloat(m[1]) : undefined; };
+    const o = { h: g(/hue-rotate\((-?[\d.]+)deg\)/) || 0, s: g(/saturate\(([\d.]+)\)/), b: g(/brightness\(([\d.]+)\)/) };
+    o.key = `${o.h},${o.s},${o.b}`;
+    return o;
+  };
+
+  /* ---------- Volumen: jede Fläche bekommt Licht von oben und Schatten unten ---------- */
+  let gcache = new WeakMap();
+  function shade(c, col, x0, y0, x1, y1, round) {
+    const base = fc(col);
+    const w = x1 - x0, h = y1 - y0;
+    if (!FIG.shading || w + h < 7 || c.globalCompositeOperation === 'lighter' || (FIG._tint && FIG._tint.sil)) return base;
+    const p = parse(base);
+    if (!p) return base;
+    let m = gcache.get(c);
+    if (!m) { m = new Map(); gcache.set(c, m); }
+    const key = base + (round ? 'r' : 'l') + (x0 * 2 | 0) + ',' + (y0 * 2 | 0) + ',' + (x1 * 2 | 0) + ',' + (y1 * 2 | 0);
+    let gr = m.get(key);
+    if (gr) return gr;
+    const [r, g, b, a] = p;
+    const lt = k => str(r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k, a);
+    const dk = k => str(r * (1 - k), g * (1 - k), b * (1 - k), a);
+    if (round) {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.max(w, h) / 2;
+      gr = c.createRadialGradient(cx + rad * 0.3, cy - rad * 0.4, rad * 0.05, cx, cy, rad * 1.08);
+      gr.addColorStop(0, lt(0.32)); gr.addColorStop(0.45, base); gr.addColorStop(1, dk(0.38));
+    } else {
+      gr = c.createLinearGradient(x0 + w * 0.65, y0, x0 + w * 0.35, y1);
+      gr.addColorStop(0, lt(0.2)); gr.addColorStop(0.35, base); gr.addColorStop(1, dk(0.34));
+    }
+    if (m.size > 3000) { m = new Map(); gcache.set(c, m); }
+    m.set(key, gr);
+    return gr;
   }
   function poly(c, pts, fill, stroke, lw = 1.4) {
     c.beginPath();
     c.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    let x0 = pts[0][0], x1 = x0, y0 = pts[0][1], y1 = y0;
+    for (let i = 1; i < pts.length; i++) {
+      const x = pts[i][0], y = pts[i][1];
+      c.lineTo(x, y);
+      if (x < x0) x0 = x; else if (x > x1) x1 = x;
+      if (y < y0) y0 = y; else if (y > y1) y1 = y;
+    }
     c.closePath();
-    if (fill) { c.fillStyle = fc(fill); c.fill(); }
+    if (fill) { c.fillStyle = shade(c, fill, x0, y0, x1, y1, false); c.fill(); }
     if (stroke) { c.strokeStyle = fc(stroke); c.lineWidth = lw; c.lineJoin = 'round'; c.stroke(); }
   }
   function circ(c, x, y, r, fill, stroke, lw = 1.4) {
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
-    if (fill) { c.fillStyle = fc(fill); c.fill(); }
+    if (fill) { c.fillStyle = shade(c, fill, x - r, y - r, x + r, y + r, true); c.fill(); }
     if (stroke) { c.strokeStyle = fc(stroke); c.lineWidth = lw; c.stroke(); }
   }
   function ell(c, x, y, rx, ry, rot, fill, stroke, lw = 1.4) {
     c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-    if (fill) { c.fillStyle = fc(fill); c.fill(); }
+    if (fill) { c.fillStyle = shade(c, fill, x - rx, y - ry, x + rx, y + ry, true); c.fill(); }
     if (stroke) { c.strokeStyle = fc(stroke); c.lineWidth = lw; c.stroke(); }
   }
   function rrect(c, x, y, w, h, r, fill, stroke, lw = 1.4) {
@@ -48,7 +140,7 @@ const FIG = { _flash: 0 };
     c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
     c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
     c.closePath();
-    if (fill) { c.fillStyle = fc(fill); c.fill(); }
+    if (fill) { c.fillStyle = shade(c, fill, x, y, x + w, y + h, false); c.fill(); }
     if (stroke) { c.strokeStyle = fc(stroke); c.lineWidth = lw; c.stroke(); }
   }
   function line(c, x1, y1, x2, y2, color, lw = 2) {
@@ -56,6 +148,7 @@ const FIG = { _flash: 0 };
     c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
   }
   function glowDot(c, x, y, r, color, a = 1) {
+    if (FIG._tint && FIG._tint.sil) return;
     const prev = c.globalCompositeOperation, pa = c.globalAlpha;
     c.globalCompositeOperation = 'lighter';
     c.globalAlpha = pa * a;
@@ -69,7 +162,7 @@ const FIG = { _flash: 0 };
     const m = c.getTransform(), d = FX.S.DPR;
     FX.spawn(Object.assign({ x: (m.a * lx + m.c * ly + m.e) / d, y: (m.b * lx + m.d * ly + m.f) / d }, o));
   }
-  FIG._h = { fc, poly, circ, ell, rrect, line, glowDot, emit };
+  FIG._h = { fc, poly, circ, ell, rrect, line, glowDot, emit, shade, parse };
 
   /* ---------------- Ritter (Vorhut · Fantasy) ---------------- */
   function sword(c, e) {

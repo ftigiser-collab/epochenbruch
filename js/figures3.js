@@ -148,13 +148,26 @@
   function soldier(c, e, t, col, colS, gun) {
     const br = Math.sin(t * 2.4 + sd(e)) * 1;
     legs(c, col, colS, 6, 32);
-    rrect(c, -13, -6, 11, 6, 2, '#1a1a16', null); rrect(c, 2, -6, 12, 6, 2, '#1a1a16', null);
+    // Knieschoner und Stiefel
+    rrect(c, -13, -20, 9, 6, 2, '#2a2e22', null); rrect(c, 3, -20, 9, 6, 2, '#2a2e22', null);
+    rrect(c, -14, -7, 12, 7, 2, '#1a1a16', '#4a4a3a', 0.8); rrect(c, 2, -7, 13, 7, 2, '#1a1a16', '#4a4a3a', 0.8);
     c.save(); c.translate(0, br);
+    // Rucksack
+    rrect(c, -19, -66, 10, 26, 3, '#3a3a2a', '#6a6a50', 1);
+    line(c, -14, -64, -16, -72, '#6a6a50', 1.2);
     poly(c, [[-11, -66], [11, -66], [10, -32], [-10, -32]], col, colS, 1.3);
-    for (let i = 0; i < 3; i++) rrect(c, -8 + i * 6, -48, 4.5, 7, 1, '#2a2e22', null);
+    // Weste mit Taschen und Gurt
+    poly(c, [[-9, -64], [9, -64], [8, -40], [-8, -40]], '#2e3226', null);
+    for (let i = 0; i < 3; i++) rrect(c, -8 + i * 6, -48, 4.5, 7, 1, '#2a2e22', '#4a5040', 0.6);
+    line(c, -9, -64, 8, -42, '#1e2018', 2);
+    rrect(c, -10, -36, 20, 4, 1, '#1e2018', '#5a5a40', 0.6);
     circ(c, 2, -74, 8, '#a88a70', null);
+    line(c, 6, -70, 10, -70, '#6a4a3a', 1);
+    // Helm mit Nachtsichtbrille
     rrect(c, -8, -86, 19, 10, 5, col, colS, 1.3);
+    rrect(c, -9, -79, 21, 2.5, 1, '#2a2e22', null);
     rrect(c, 0, -78, 10, 4, 1.5, '#101418', null);
+    rrect(c, 2, -89, 7, 4, 1.5, '#1a1c16', '#5a5a40', 0.6);
     glowDot(c, 6, -76, 5, '#ff4030', 0.7);
     gun(c);
     c.restore();

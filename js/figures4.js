@@ -62,10 +62,32 @@
   function body(c, legC, legS, torso, torsoS, br) {
     poly(c, [[-9, -32], [-2, -32], [-3, -4], [-10, -4]], legC, legS);
     poly(c, [[2, -32], [9, -32], [10, -4], [3, -4]], legC, legS);
+    // Knie und Stiefelschaft
+    rrect(c, -10, -19, 7, 4, 1.5, torso, null); rrect(c, 2, -19, 8, 4, 1.5, torso, null);
+    rrect(c, -12, -9, 10, 5, 1.5, '#1c1c22', null); rrect(c, 2, -9, 11, 5, 1.5, '#1c1c22', null);
     rrect(c, -12, -5, 10, 5, 2, '#141418', legS, 0.8);
     rrect(c, 2, -5, 11, 5, 2, '#141418', legS, 0.8);
     c.translate(0, br);
+    // hinterer Arm (verschwindet halb hinter dem Rumpf)
+    c.lineCap = 'round';
+    line(c, -8, -60, -14, -46, torsoS, 6.4); line(c, -14, -46, -11, -34, torsoS, 5.6);
+    line(c, -8, -60, -14, -46, torso, 4.6); line(c, -14, -46, -11, -34, torso, 3.8);
+    circ(c, -11, -33, 2.6, '#2a2228', null);
     poly(c, [[-11, -64], [11, -64], [9, -30], [-9, -30]], torso, torsoS, 1.4);
+    // Kragen, Gurt mit Schnalle
+    poly(c, [[-6, -64], [6, -64], [3, -58], [-3, -58]], '#141418', null);
+    rrect(c, -10, -36, 19, 4, 1, '#1c1a18', torsoS, 0.6);
+    rrect(c, -1.5, -36.5, 4, 5, 1, '#c8a24a', null);
+  }
+  /* vorderer Arm: Schulter → Ellbogen → Hand am Waffengriff */
+  function frontArm(c, e, col, colS, glove = '#2a2228') {
+    const a = e.sword === undefined ? 0.35 : e.sword;
+    const hx = -6 + Math.sin(a) * 2, hy = -58 - Math.cos(a) * 2 + 6;
+    c.lineCap = 'round';
+    line(c, 10, -61, 13, -47, colS, 6.4); line(c, 13, -47, hx, hy, colS, 5.6);
+    line(c, 10, -61, 13, -47, col, 4.6); line(c, 13, -47, hx, hy, col, 3.8);
+    circ(c, hx, hy, 3, glove, null);
+    ell(c, 10, -62, 6, 4.5, 0.3, col, colS, 1);
   }
   function shieldFx(c, e, col) {
     const g = e.shieldGlow || 0;
@@ -138,6 +160,7 @@
     if (i === 3) { line(c, -11, -60, -11, -38, '#ff4fd0', 1.2); glowDot(c, -11, -48, 8, '#ff4fd0', 0.6); }
     if (i === 4) { rrect(c, -9, -58, 18, 12, 3, '#3a4458', '#46b8ff', 1); glowDot(c, 0, -52, 10, '#46b8ff', 0.6); }
     schuetzeWeapon(c, e, t, i);
+    frontArm(c, e, pal[2], pal[3]);
     // Kopf
     if (i === 0) {
       circ(c, 2, -74, 8, '#c8a080', null);
@@ -228,6 +251,7 @@
     if (i === 1) { for (let k = 0; k < 3; k++) rrect(c, -9 + k * 6, -38, 4, 9, 1, '#9fe8ff', '#ffffff', 0.6); }
     if (i === 3) { for (let k = 0; k < 4; k++) line(c, -8 + k * 5, -62, -10 + k * 6, -40, '#4ff0ff', 0.7); }
     arkFocus(c, e, t, i);
+    { const ac = [['#2a1a4a', '#b080ff'], ['#6a3a2a', '#e0a070'], ['#3a4030', '#a0a880'], ['#1a1a34', '#6af0ff'], ['#1a2034', '#b48aff']][i]; frontArm(c, e, ac[0], ac[1], i === 1 ? '#c8987a' : '#2a2228'); }
     // Kopf
     if (i === 0) {
       circ(c, 2, -73, 8, '#d0b090', null);
@@ -311,6 +335,7 @@
       glowDot(c, 22, -60, 10, '#a0ff6a', 0.5);
     }
     blade(c, e, t, i);
+    frontArm(c, e, pal[2], pal[3]);
     // Kopf
     if (i === 0) {
       poly(c, [[-9, -64], [11, -64], [9, -82], [0, -88], [-8, -80]], '#1a1424', '#b07aff', 1.3);
