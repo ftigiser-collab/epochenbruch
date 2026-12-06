@@ -287,3 +287,117 @@ showReward = function (kind) {
     renderTop();
   }
 };
+
+/* =========================================================
+   Größenverhältnisse: große, riesige und gigantische Gegner
+   Die Kampfwelt wird verkleinert (Held wird kleiner), damit
+   Riesen wirklich riesig wirken und trotzdem ins Bild passen.
+   ========================================================= */
+const SIZE = {
+  troll: 1.15,
+  orc: 1.25, golem: 1.3, rustgiant: 1.3, automaton: 1.2, juggernaut: 1.25, gunship: 1.2, psycho: 1.15, mech: 1.3, brute: 1.35, warden: 1.2,
+  blackknight: 1.35, captain: 1.2, commander: 1.25, twinA: 1.1, twinB: 1.1, brain: 1.3,
+  lich: 1.5, chancellor: 1.5, tank: 1.8, exec: 1.45, queen: 1.7,
+  dragon: 2.1, matriarch: 1.6, general: 1.5, oracle: 1.6, devourer: 1.9,
+};
+const SPAN = { dragon: 105, matriarch: 58, devourer: 62, oracle: 72, queen: 70, tank: 70, chancellor: 60, gunship: 60, general: 70, lich: 45, mech: 50 };
+const sizeOf = e => (SIZE[e.id] || (e.def.boss ? 1.5 : e.def.mini ? 1.2 : e.def.elite ? 1.15 : 1)) * (e.def.vs || 1);
+const spanOf = e => SPAN[e.id] || Math.max(24, e.def.w * 1.5);
+function computeWorldScale() {
+  const S = FX.S, u = S.u;
+  const al = B.enemies.filter(e => !e.dead);
+  if (!al.length) return 1;
+  const hav = (S.groundY - 60 - 40 * u) / u;
+  const wav = S.W * 0.66 / u;
+  let ws = 1;
+  // Nur große Gegner verkleinern die Welt – normale Gruppen bleiben in Originalgröße
+  for (const e of al) {
+    if (sizeOf(e) <= 1.05) continue;
+    ws = Math.min(ws, hav / (e.def.h * sizeOf(e)), wav / (2 * spanOf(e) * sizeOf(e) + (al.length - 1) * 40));
+  }
+  return Math.max(0.45, Math.min(1, ws));
+}
+layoutBattle = function () {
+  if (!B) return;
+  const S = FX.S;
+  const ws = B.ws || 1;
+  B.player.ent.x = S.W * 0.2;
+  B.player.ent.y = S.groundY;
+  B.player.ent.s = ws;
+  const al = B.enemies.filter(e => !e.dead);
+  const n = Math.min(3, Math.max(1, al.length));
+  al.forEach((e, i) => {
+    e.ent.x = S.W * SLOT_X[n][Math.min(i, n - 1)];
+    e.ent.y = S.groundY + (n === 3 && i === 1 ? 6 * S.u : 0);
+    e.ent.s = (n === 3 ? 0.86 : 1) * sizeOf(e) * ws;
+  });
+  layoutHand();
+};
+relayoutEnemies = function (ms = 450) {
+  const S = FX.S;
+  const ws = B.ws || 1;
+  const al = B.enemies.filter(e => !e.dead).sort((a, b) => a.ent.x - b.ent.x);
+  const n = Math.min(3, Math.max(1, al.length));
+  al.forEach((e, i) => {
+    FX.tween(e.ent, { x: S.W * SLOT_X[n][Math.min(i, n - 1)], s: (n === 3 ? 0.86 : 1) * sizeOf(e) * ws }, ms, 'inOut');
+    e.ent.y = S.groundY + (n === 3 && i === 1 ? 6 * S.u : 0);
+  });
+};
+const _setupSize = battleSetup;
+battleSetup = function (kind) {
+  _setupSize(kind);
+  if (!B) return;
+  for (const e of B.enemies) e.ent.vs = e.ent.vs / (e.def.vs || 1); // Grundgröße steckt jetzt in ent.s
+  B.ws = computeWorldScale();
+  layoutBattle();
+  updateBattleUI();
+};
+const _spawnSize = spawnEnemy;
+spawnEnemy = function (id, f) {
+  const n0 = B ? B.enemies.length : 0;
+  const pr = _spawnSize(id, f);
+  if (B && B.enemies.length > n0) {
+    const e = B.enemies[B.enemies.length - 1];
+    e.ent.vs = e.ent.vs / (e.def.vs || 1);
+    e.ent.s = 0.86 * sizeOf(e) * (B.ws || 1);
+  }
+  return pr;
+};
+/* Trefferpunkt und Waffenspitze des Helden folgen seiner Größe */
+hitPoint = function (e) {
+  const u = FX.S.u, s = e.ent.s || 1;
+  if (e.isPlayer) return { x: e.ent.x + e.ent.ox + 8 * u * s, y: e.ent.y + e.ent.oy - 50 * u * s };
+  return { x: e.ent.x + e.ent.ox - 6 * u * s, y: e.ent.y + e.ent.oy - e.def.h * u * s * (e.def.hy || 0.55) };
+};
+weaponTip = function (len = 50) {
+  const p = pe(), u = FX.S.u, a = p.sword, s = p.s || 1;
+  const piv = (FIG.pivot && FIG.pivot[p.fig]) || [-6, -58];
+  return { x: p.x + p.ox + (piv[0] + Math.sin(a) * len) * u * s, y: p.y + p.oy + (piv[1] - Math.cos(a) * len) * u * s };
+};
+
+/* Status der Gegner über dem Lebensbalken (sonst unter den Knöpfen verdeckt) */
+const _drawStatuses6 = drawStatuses;
+drawStatuses = function (c, x, y, st, u) {
+  if (!B || Math.abs(y - (B.player.ent.y + 32 * u)) < 1) return _drawStatuses6(c, x, y, st, u);
+  const keys = Object.keys(st).filter(k => st[k] > 0 && STATUS[k]);
+  if (!keys.length) return;
+  const w = 23 * u, gap = 2 * u, hh = 11 * u;
+  const n = alive().length;
+  const per = n >= 3 ? 2 : n === 2 ? 3 : 4;
+  const base = y - 47 * u - 3 * u - hh; // direkt über dem Lebensbalken, Reihen wachsen nach oben
+  c.font = `800 ${6.6 * u}px "Trebuchet MS", system-ui`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  keys.forEach((k, i) => {
+    const row = Math.floor(i / per), col = i % per;
+    const cnt = Math.min(per, keys.length - row * per);
+    const sx = x - (cnt * w + (cnt - 1) * gap) / 2 + col * (w + gap);
+    const yy = base - row * (hh + 2 * u);
+    const S2 = STATUS[k];
+    c.fillStyle = 'rgba(0,0,0,0.78)';
+    rr(c, sx, yy, w, hh, 5 * u); c.fill();
+    c.strokeStyle = S2.color; c.lineWidth = 1.2;
+    rr(c, sx, yy, w, hh, 5 * u); c.stroke();
+    c.fillStyle = S2.color;
+    c.fillText(k === 'barricade' ? S2.short : `${S2.short} ${st[k]}`, sx + w / 2, yy + 6 * u);
+  });
+};

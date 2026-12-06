@@ -363,3 +363,60 @@ function archSettings(body) {
     };
   });
 }
+
+/* ---------- Kartentexte passen sich dem Platz an ---------- */
+function fitCard(el) {
+  const box = el.querySelector('.c-text'), span = box && box.querySelector('span');
+  if (span && box.clientHeight > 0) {
+    let k = 1;
+    span.style.fontSize = '';
+    const max = box.clientHeight + 1, maxW = box.clientWidth + 1;
+    while ((span.offsetHeight > max || span.scrollWidth > maxW) && k > 0.56) {
+      k -= 0.06;
+      span.style.fontSize = k.toFixed(2) + 'em';
+    }
+    span.style.lineHeight = k < 0.85 ? '1.12' : '';
+  }
+  for (const sel of ['.c-type']) {
+    const ty = el.querySelector(sel);
+    if (!ty || ty.clientWidth === 0) continue;
+    let k = 1;
+    ty.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(ty).fontSize);
+    while (ty.scrollWidth > ty.clientWidth + 1 && k > 0.6) { k -= 0.08; ty.style.fontSize = (base * k).toFixed(1) + 'px'; }
+  }
+  const nm = el.querySelector('.c-name');
+  if (nm && nm.clientWidth > 0) {
+    let k = 1;
+    nm.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(nm).fontSize);
+    while (nm.scrollWidth > nm.clientWidth + 1 && k > 0.66) {
+      k -= 0.06;
+      nm.style.fontSize = (base * k).toFixed(1) + 'px';
+    }
+  }
+}
+const fitQueue = new Set();
+let fitRaf = 0;
+function queueFit(el) {
+  fitQueue.add(el);
+  if (!fitRaf) fitRaf = requestAnimationFrame(() => {
+    fitRaf = 0;
+    const list = [...fitQueue];
+    fitQueue.clear();
+    for (const c of list) if (c.isConnected) fitCard(c);
+  });
+}
+new MutationObserver(muts => {
+  for (const m of muts) {
+    const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+    const own = t && t.closest && t.closest('.card');
+    if (own) { queueFit(own); continue; }
+    for (const n of m.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.classList.contains('card')) queueFit(n);
+      else n.querySelectorAll && n.querySelectorAll('.card').forEach(queueFit);
+    }
+  }
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+window.addEventListener('resize', () => setTimeout(() => document.querySelectorAll('.card').forEach(queueFit), 120));

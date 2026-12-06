@@ -110,11 +110,13 @@ async function bossIntro(kind) {
   await wait(720);
   if (!B) return;
   const cx = es.reduce((a, e) => a + e.ent.x, 0) / es.length;
-  const cy = main.ent.y - main.def.h * u * 0.55;
+  const bh = main.def.h * u * main.ent.s;
+  const cy = main.ent.y - bh * 0.55;
+  const zoom = Math.max(1.15, Math.min(kind === 'boss' ? 1.8 : 1.5, (S.H * 0.55) / bh));
   es.forEach(e => { e.ent.spot = true; });
   S.dimTarget = 0.55; S.barsTarget = 1;
   S.cam.x = S.W / 2; S.cam.y = S.H * 0.45; S.cam.z = 1.0001;
-  await FX.tween(S.cam, { z: kind === 'boss' ? 1.8 : 1.5, x: cx, y: cy }, 850, 'inOut');
+  await FX.tween(S.cam, { z: zoom, x: cx, y: cy }, 850, 'inOut');
   // Brüllen – je Epoche eigener Partikelstil
   const col = main.def.color || '#ff6a5a';
   try { SND.sfx.roar(); } catch (e) { /* egal */ }

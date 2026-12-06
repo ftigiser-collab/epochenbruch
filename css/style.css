@@ -626,3 +626,12 @@ button { font-family: inherit; color: inherit; }
 .set i { font-style: normal; font-weight: 800; color: #8a8494; }
 .set.on i { color: #6aff9a; }
 .map-boss { font-size: 12px; color: #d8d0c0; margin-top: 4px; }
+.relic-keep { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); text-align: center; z-index: 30; animation: scrIn .4s; pointer-events: none; }
+.relic-keep div { font-size: 30px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; filter: drop-shadow(0 0 10px rgba(255,154,240,.9)); }
+.relic-keep small { display: block; margin-top: 6px; font-size: 13px; color: #ffd0f4; font-weight: 700; }
+.c-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6%; }
+/* Scrollen in Kartenlisten: nur Handkarten blockieren Gesten (zum Ziehen) */
+.card { touch-action: pan-y; }
+#hand .card { touch-action: none; }
+.m-body { min-height: 0; flex: 1 1 auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.m-btns { flex: none; padding-top: 10px; }

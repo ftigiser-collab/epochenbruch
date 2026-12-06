@@ -1,6 +1,6 @@
 /* Epochenbruch Service Worker – HTML network-first, Rest cache-first. VERSION bei jedem Update hochzählen. */
-const VERSION = 'eb-v8';
-const V = '8';
+const VERSION = 'eb-v9';
+const V = '9';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'].concat(['css/style.css', 'js/fx.js', 'js/figures.js', 'js/figures2.js', 'js/figures3.js', 'js/figures4.js', 'js/figures5.js', 'js/figures6.js', 'js/data.js', 'js/data_classes.js', 'js/data_special.js', 'js/core.js', 'js/meta.js', 'js/battle.js', 'js/battle2.js', 'js/finishers.js', 'js/finishers2.js', 'js/screens.js', 'js/data_extra.js', 'js/stage5.js', 'js/ui2.js', 'js/data_more.js', 'js/stage6.js', 'js/audio.js'].map(u => u + '?v=' + V));
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

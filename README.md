@@ -3,7 +3,7 @@
 2D-Roguelite-Kartenspiel fürs Handy (Browser-PWA, Hochformat, Touch).
 Ein Run führt durch fünf Epochen – Fantasy, Steampunk, Modern Warfare, Cyberpunk, Sci-Fi.
 Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **Epochenbruch**:
-Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück.
+Karten, Ausrüstung und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück, Dauerboni (Relikte) bleiben erhalten.
 
 ## Stand: Stufe 6
 - **Feinere Figuren:** Alle Figuren haben jetzt Volumen (Licht von oben, Schatten unten, runde Formen mit Glanzlicht), ein weiches Gegenlicht trennt sie vom Hintergrund. Einfärbungen laufen über eine eigene Farbumrechnung und funktionieren damit auch in Safari.

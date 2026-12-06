@@ -650,7 +650,7 @@ async function showEpochenbruch() {
     const cols = ['#d9a441', '#ff7a3c', '#a6c46a', '#ff3fb4', '#46b8ff'];
     FX.spawn({ x: S.W / 2, y: FX.rnd(0, S.H), vx: FX.rnd(-600, 600) * u, vy: FX.rnd(-80, 80) * u, life: FX.rnd(0.8, 2), size: FX.rnd(2, 4) * u, color: cols[i % 5], type: i % 2 ? 'spark' : 'glow', drag: 1.5 });
   }
-  setScreen(`<div class="rift-intro"><div class="ri-small">Akt ${r.act} · ${EP(r.ep).name} abgeschlossen</div><div class="logo small" data-t="EPOCHENBRUCH">EPOCHENBRUCH</div><div class="ri-small">Die Zeit zerreißt. Was du trägst, zerfällt zu Splittern.</div></div>`, 'rift');
+  setScreen(`<div class="rift-intro"><div class="ri-small">Akt ${r.act} · ${EP(r.ep).name} abgeschlossen</div><div class="logo small" data-t="EPOCHENBRUCH">EPOCHENBRUCH</div><div class="ri-small">Die Zeit zerreißt. Karten, Ausrüstung und Gold zerfallen zu Splittern – deine Dauerboni bleiben.</div></div>`, 'rift');
   await wait(2600);
 
   // Phase 1: Erbstück wählen
@@ -719,15 +719,16 @@ async function showEpochenbruch() {
     await wait(160);
   }
   await wait(1200);
-  // Relikte und Gold
-  for (const id of r.relics) {
-    const fake = document.createElement('div');
-    fake.className = 'relic-melt';
-    fake.textContent = relicInfo(id).icon;
-    UI.screen.querySelector('.eb').appendChild(fake);
-    await melt(fake, SPLINTER.relic, '#ff9af0');
-    bump(SPLINTER.relic);
-    fake.remove();
+  // Dauerboni bleiben erhalten – sie leuchten kurz auf und reisen mit
+  if (r.relics.length) {
+    const box = document.createElement('div');
+    box.className = 'relic-keep';
+    box.innerHTML = `<div>${r.relics.map(id => `<span>${relicInfo(id).icon}</span>`).join('')}</div><small>Dauerboni bleiben erhalten</small>`;
+    UI.screen.querySelector('.eb').appendChild(box);
+    const b = box.getBoundingClientRect();
+    FX.burst(b.left + b.width / 2, b.top + b.height / 2, { n: 40, speed: 220, color: '#ff9af0', type: 'glow', grav: 0 });
+    await wait(1500);
+    box.remove();
   }
   for (const sl of ['weapon', 'armor']) {
     const id = r.gear[sl];
@@ -766,10 +767,10 @@ async function showTauschhaus(gained, resume) {
   r.floor = 0; r.pos = null; r.path = [];
   r.anomaly = rollAnomaly();
   r.map = genMap();
-  r.relics = [];
   r.gear = { weapon: null, armor: null };
   r.gold = unlocked('startgold') ? 150 : 99;
   r.maxHp = c.hp + 10 * (r.act - 1);
+  for (const id of r.relics) if (id === 'eisenring') r.maxHp += 8; // Dauerboni wirken weiter
   r.hp = r.maxHp;
   r.deck = STARTERS[r.cls].map(id => ({ id, up: false, uid: uid() }));
   if (r.heirloom) {
@@ -819,7 +820,7 @@ async function tradeShop(gained) {
     ...pickN(uniq.filter(id => CARDS[id].rar !== 'rare'), 1).map(id => ({ id, up: true })),
     ...pickN(Object.keys(CARDS).filter(id => CARDS[id].rar === 'legend'), 1).map(id => ({ id, up: false })),
   ].filter((o, i, a) => a.findIndex(x => x.id === o.id) === i).map(o => ({ ...o, price: ascP(TRADE[CARDS[o.id].rar] + (o.up ? TRADE.upgraded : 0)), sold: false }));
-  const relicOffers = shuffle(Object.keys(RELICS)).slice(0, 3).map(id => ({ id, price: ascP(TRADE.relic), sold: false }));
+  const relicOffers = shuffle(Object.keys(RELICS).filter(id => !r.relics.includes(id))).slice(0, 3).map(id => ({ id, price: ascP(TRADE.relic), sold: false }));
   const gearOffers = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: ascP(TRADE.item), sold: false }));
   const render = () => {
     setScreen(`

@@ -7,6 +7,9 @@
 (() => {
   const { fc, poly, circ, ell, rrect, line, glowDot, emit } = FIG._h;
   const R = Math.random;
+  /* Waffenhand vor dem Rumpf: Drehpunkt aller Waffen dieser Klassen */
+  const PIV = [16, -50];
+  FIG.pivot = Object.assign(FIG.pivot || {}, { schuetze: PIV, arkanist: PIV, schatten: PIV });
   const EPI = e => ({ fantasy: 0, steampunk: 1, modern: 2, cyberpunk: 3, scifi: 4 }[e.ep || 'fantasy'] || 0);
 
   function arcBolt(c, x1, y1, x2, y2, col) {
@@ -19,7 +22,7 @@
   /* Ausrüstung sichtbar: Waffenaura an der Waffenspitze, Rüstung am Körper */
   function weaponPt(e, len) {
     const a = e.sword === undefined ? 0.35 : e.sword;
-    return [-6 + Math.sin(a) * len, -58 - Math.cos(a) * len];
+    return [PIV[0] + Math.sin(a) * len, PIV[1] - Math.cos(a) * len];
   }
   function gearBack(c, e, t) {
     if (e.gearMechA === 'a_block') {
@@ -81,13 +84,15 @@
   }
   /* vorderer Arm: Schulter → Ellbogen → Hand am Waffengriff */
   function frontArm(c, e, col, colS, glove = '#2a2228') {
+    // Schulter vorne → Ellbogen → Hand am Griff (liegt vor dem Rumpf)
     const a = e.sword === undefined ? 0.35 : e.sword;
-    const hx = -6 + Math.sin(a) * 2, hy = -58 - Math.cos(a) * 2 + 6;
+    const hx = PIV[0] - Math.sin(a) * 1.5, hy = PIV[1] + Math.cos(a) * 1.5;
+    const ex = 12 + Math.min(0, Math.sin(a)) * 3, ey = -47;
     c.lineCap = 'round';
-    line(c, 10, -61, 13, -47, colS, 6.4); line(c, 13, -47, hx, hy, colS, 5.6);
-    line(c, 10, -61, 13, -47, col, 4.6); line(c, 13, -47, hx, hy, col, 3.8);
-    circ(c, hx, hy, 3, glove, null);
-    ell(c, 10, -62, 6, 4.5, 0.3, col, colS, 1);
+    line(c, 8, -61, ex, ey, colS, 6.6); line(c, ex, ey, hx, hy, colS, 5.8);
+    line(c, 8, -61, ex, ey, col, 4.8); line(c, ex, ey, hx, hy, col, 4);
+    circ(c, hx, hy, 3.2, glove, colS, 0.8);
+    ell(c, 8, -62, 6.5, 5, 0.3, col, colS, 1);
   }
   function shieldFx(c, e, col) {
     const g = e.shieldGlow || 0;
@@ -102,7 +107,7 @@
   /* ================= SCHÜTZE ================= */
   function schuetzeWeapon(c, e, t, i) {
     c.save();
-    c.translate(-6, -58);
+    c.translate(PIV[0], PIV[1]);
     c.rotate(e.sword === undefined ? 0.35 : e.sword);
     const g = e.swordGlow || 0;
     if (i === 0) { // Bogen (Wurfarme quer zur Schussachse)
@@ -197,7 +202,7 @@
   /* ================= ARKANIST ================= */
   function arkFocus(c, e, t, i) {
     c.save();
-    c.translate(-6, -58);
+    c.translate(PIV[0], PIV[1]);
     c.rotate(e.sword === undefined ? 0.35 : e.sword);
     const g = e.swordGlow || 0;
     const col = ['#c890ff', '#ff7a2a', '#d8e0a0', '#4ff0ff', '#b48aff'][i];
@@ -295,7 +300,7 @@
   /* ================= SCHATTEN ================= */
   function blade(c, e, t, i) {
     c.save();
-    c.translate(-6, -58);
+    c.translate(PIV[0], PIV[1]);
     c.rotate(e.sword === undefined ? 0.35 : e.sword);
     const col = ['#d0c8e0', '#d8d8e0', '#c0c0c0', '#c8ffb0', '#bfeaff'][i];
     const g = e.swordGlow || 0;
@@ -327,7 +332,7 @@
     line(c, -10, -60, 8, -36, pal[3], 1.2);
     // zweite Klinge vorne
     if (i !== 3) {
-      c.save(); c.translate(14, -44); c.rotate(1.2 + (e.sword || 0.35) * 0.3);
+      c.save(); c.translate(-12, -33); c.rotate(2.75 + Math.sin(t * 2) * 0.05);
       poly(c, [[-1.6, 0], [1.6, 0], [1, -16], [0, -19], [-1, -16]], '#d8d0e8', '#ffffff', 0.7);
       c.restore();
     } else {
