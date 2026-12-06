@@ -5,7 +5,14 @@ Ein Run führt durch fünf Epochen – Fantasy, Steampunk, Modern Warfare, Cyber
 Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **Epochenbruch**:
 Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück.
 
-## Stand: Stufe 2
+## Stand: Stufe 3
+- **Alle vier Klassen spielbar**, jede durch alle fünf Epochen mit eigenem Deck (19 Karten je Klasse), Spezial und Finisher je Epoche:
+  - **Schütze** (Fokus verdoppelt den nächsten Angriff, Markierung): Waldläufer → Revolverheld → Sniper → Smartgun-Söldner → Railgun-Schütze; Finisher Pfeilsturm · Revolverballade · Präzisionsschlag · Smartlink-Salve · Railgun-Überladung
+  - **Arkanist** (Brand, Detonation, Kombos): Magier → Plasmid-Junkie → EloKa-Spezialist → Netrunner → Psioniker; Finisher Meteorregen · Plasmidsturm · Drohnenschwarm · Neuro-Kaskade · Psi-Nova
+  - **Schatten** (Gift, Ausweichen, Katalysator): Assassine → Akrobat-Dieb → Spec-Ops → Mantis-Klinge → Phasen-Agent; Finisher Schattentanz · Akrobaten-Coup · Nachtschlag · Mantis-Wirbel · Phasensplitter
+- Ausrüstung bei allen Klassen sichtbar (Waffenaura, Goldrahmen, Stacheln, Schildblase), Namen passend zur Klasse
+
+## Stufe 2
 - **Alle 5 Akte spielbar mit der Vorhut:** Paladin → Taucheranzug-Koloss → Breacher → Chrom-Brecher → Exo-Marine
 - Je Epoche: eigene Kulisse mit Ambient (Glut, Blasen, Asche, Regen, Schwebeteilchen), 6 Gegner + Boss,
   eigene Karten-Namen/Symbole, 2 Epochen-Unikate, eigene Spezialattacke und eigener Finisher
@@ -21,7 +28,6 @@ Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte blei
 - Gegner antippen zeigt Absicht und Status
 
 ## Geplant
-- Weitere Klassen (Schütze, Arkanist, Schatten)
 - Sound und Musik
 
 ## Technik

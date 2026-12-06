@@ -13,13 +13,13 @@ async function startBattle(kind) {
   const E = ENCOUNTERS[r.ep] || ENCOUNTERS.fantasy;
   const pool = kind === 'boss' ? E.boss : kind === 'elite' ? E.elite : (r.floor <= 2 ? E.easy : E.normal);
   const enc = pick(pool);
-  const ep = EP(r.ep);
+  const ep = curForm();
   clearScreen();
   FX.clear();
   FX.hooks.beforeEntities = null;
   FX.setScene(kind === 'boss' ? ep.bossScene : ep.scene);
 
-  const pEnt = { fig: ep.fig, x: 0, y: 0, s: 1, face: 1, z: 2, ox: -220, oy: 0, sword: 0.35, swordGlow: 0, shieldGlow: 0, lean: 0, shadowW: 22, gearW: gearVis('weapon'), gearA: gearVis('armor') };
+  const pEnt = { fig: ep.fig, ep: r.ep, gearMechW: gearMech('weapon'), gearMechA: gearMech('armor'), x: 0, y: 0, s: 1, face: 1, z: 2, ox: -220, oy: 0, sword: 0.35, swordGlow: 0, shieldGlow: 0, lean: 0, shadowW: 22, gearW: gearVis('weapon'), gearA: gearVis('armor') };
   B = {
     kind, turn: 0, energy: 3, maxEnergy: 3, special: 0, fin: 0, finUsed: false, cardsThisTurn: 0, turnFirst: true, ep,
     draw: [], hand: [], disc: [], exhaust: [], busy: true, over: false, firstAtk: true,
@@ -96,6 +96,9 @@ async function startTurn() {
   if (p.st.energized) { B.energy += p.st.energized; p.st.energized = 0; }
   B.cardsThisTurn = 0;
   B.turnFirst = true;
+  if (p.st.eagle) p.st.focus = (p.st.focus || 0) + p.st.eagle;
+  if (p.st.pyre && B.turn > 0) api.statusAll('burn', p.st.pyre);
+  if (p.st.plague && B.turn > 0) api.statusAll('poison', p.st.plague);
   if (p.st.plated) { p.block += p.st.plated; blockFx(p.st.plated, true); }
   updateBattleUI();
   bannerTurn('Dein Zug');
@@ -373,7 +376,7 @@ function showEnemyTip(e) {
 }
 function showPlayerTip() {
   const p = B.player;
-  showTip(`<div class="tip-h">Vorhut · ${B.ep.form} <small>${p.hp}/${p.maxHp} LP${p.block ? ' · ' + p.block + ' Block' : ''}</small></div>${statusList(p.st) || '<small>Keine Effekte</small>'}`);
+  showTip(`<div class="tip-h">${CLASSES[G.run.cls].name} · ${B.ep.form} <small>${p.hp}/${p.maxHp} LP${p.block ? ' · ' + p.block + ' Block' : ''}</small></div>${statusList(p.st) || '<small>Keine Effekte</small>'}`);
 }
 
 /* ---------- Kampf-UI ---------- */
@@ -581,20 +584,24 @@ async function gunShot(t, opts, k, pellets = 4) {
   const p = pe(), u = FX.S.u;
   if (k === 0) await FX.tween(p, { sword: 1.5, lean: -0.05 }, 110, 'out');
   const m = weaponTip(48), h = hitPoint(t);
-  const col = opts.holy ? '#ffe7a0' : gearVis('weapon') === 'incendiary' ? '#ff8a3a' : '#ffd27a';
+  const col = opts.holy ? B.ep.fx : gearVis('weapon') === 'incendiary' ? '#ff8a3a' : (B.ep.proj || '#ffd27a');
   FX.light(m.x, m.y, { r: 90, color: '#ffcf6a', life: 0.15 });
   FX.burst(m.x, m.y, { n: 10, speed: 260, color: '#ffe0a0', angle: 0, spread: 0.5, grav: 0, life: 0.4 });
   FX.spawn({ x: m.x, y: m.y, life: 0.08, size: 14 * u, color: '#fff2c0', type: 'glow' });
-  FX.smoke(m.x, m.y, { n: 2, color: '#6a6060', alpha: 0.35 });
+  if (B.ep.form !== 'Waldläufer') FX.smoke(m.x, m.y, { n: 2, color: '#6a6060', alpha: 0.35 });
   FX.tween(p, { ox: p.ox - 6 * u }, 40).then(() => FX.tween(p, { ox: 0 }, 160));
   FX.shake(0.08);
   const shots = [];
-  for (let i = 0; i < pellets; i++) shots.push(projectile(m.x, m.y, h.x + (Math.random() - 0.5) * 16 * u, h.y + (Math.random() - 0.5) * 22 * u, col, 80 + i * 15, 2.2));
+  const spread = pellets > 1 ? 1 : 0.3;
+  for (let i = 0; i < pellets; i++) shots.push(projectile(m.x, m.y, h.x + (Math.random() - 0.5) * 16 * u * spread, h.y + (Math.random() - 0.5) * 22 * u * spread, col, 80 + i * 15, pellets > 1 ? 2.2 : 3));
   await Promise.all(shots);
 }
 async function animStrike(t, opts, k) {
   const p = pe(), u = FX.S.u;
-  if (playerStyle() === 'gun') { await gunShot(t, opts, k); return; }
+  const st = playerStyle();
+  if (st === 'gun') { await gunShot(t, opts, k); return; }
+  if (st === 'ranged') { await gunShot(t, opts, k, 1); return; }
+  if (st === 'cast') { await castBolt(t, opts, k); return; }
   const dx = (t.ent.x - p.x) - (t.def.w * t.ent.s + 30) * u;
   if (k === 0) {
     FX.tween(p, { sword: -1.6, lean: -0.08 }, 120, 'out');
@@ -655,7 +662,7 @@ function damage(t, amount) {
 
 function hitEnemy(t, dmg, opts = {}) {
   if (!t || t.dead) return;
-  const res = damage(t, dmg);
+  const res = opts.pierce ? (() => { const a = Math.max(0, Math.floor(dmg)); t.hp = Math.max(0, t.hp - a); return { blocked: 0, hpLoss: a }; })() : damage(t, dmg);
   impact(t, dmg, res, opts);
   B.fin = Math.min(100, B.fin + dmg * FIN_PER_DMG);
   if (t.hp <= 0) killEnemy(t);
@@ -708,9 +715,11 @@ const api = {
       if (B.firstAtk && hasRelic('wetzstein')) { b += 8; B.firstAtk = false; FX.text(pe().x, pe().y - 110 * FX.S.u, `${relicInfo('wetzstein').name} +8`, { color: '#ffd27a', size: 14 }); }
       if (B.turnFirst && hasGear('w_open')) { b += 6; FX.text(pe().x, pe().y - 124 * FX.S.u, `${gearItem('weapon').name} +6`, { color: '#ffcf6a', size: 13 }); }
       B.turnFirst = false;
-      const dmg = calcDmg(b, B.player, t);
+      let dmg = calcDmg(b, B.player, t);
+      if (B.player.st.focus > 0) { dmg *= 2; B.player.st.focus--; FX.text(pe().x, pe().y - 112 * FX.S.u, 'Fokus ×2', { color: '#ffe7a0', size: 15 }); }
       await animStrike(t, opts, k);
       hitEnemy(t, dmg, opts);
+      if (B.player.st.envenom && !t.dead) api.status(t, 'poison', B.player.st.envenom);
       await wait(times > 1 ? 70 : 90);
     }
     B.firstAtk = false;
@@ -722,10 +731,11 @@ const api = {
     base += atkBonus();
     if (B.turnFirst && hasGear('w_open')) base += 6;
     B.turnFirst = false;
-    if (playerStyle() === 'gun') {
+    if (playerStyle() !== 'melee') {
+      const stl = playerStyle();
       for (let k = 0; k < times; k++) {
         if (B.over || !alive().length) break;
-        await Promise.all(alive().map((e, i) => gunShot(e, opts, k + i, 3)));
+        await Promise.all(alive().map((e, i) => stl === 'cast' ? castBolt(e, opts, k + i) : gunShot(e, opts, k + i, stl === 'gun' ? 3 : 1)));
         let b = base;
         if (B.firstAtk && hasRelic('wetzstein')) { b += 8; B.firstAtk = false; }
         for (const e of alive()) hitEnemy(e, calcDmg(b, B.player, e), opts);
@@ -928,6 +938,7 @@ async function playCard(ci, target) {
 async function onSpecialBtn() {
   if (!B || B.busy || B.over) return;
   if (B.special < 100) { toast(`Spezial lädt: ${Math.floor(B.special)} % · jede Karte +${SPECIAL_PER_CARD}`); return; }
+  if (B.ep.special.aoe) { doSpecial(alive()[0]); return; }
   if (alive().length === 1) { doSpecial(alive()[0]); return; }
   if (B.targeting === 'special') { deselect(); return; }
   B.selected = null;
@@ -939,6 +950,15 @@ async function onSpecialBtn() {
 
 async function doSpecial(t) {
   if (!B || B.busy || B.special < 100 || !t || t.dead) return;
+  if (G.run.cls !== 'vorhut' && SPECIALS[G.run.cls]) {
+    B.busy = true; B.special = 0; deselect(); updateBattleUI();
+    showCine(B.ep.special.name.toUpperCase()); UI.cine.classList.add('small');
+    try { await SPECIALS[G.run.cls](t); } catch (err) { console.error(err); }
+    hideCine(); FX.S.dimTarget = 0; FX.slowmo(1);
+    await animReturn();
+    B.busy = false; updateBattleUI(); await checkVictory();
+    return;
+  }
   B.busy = true;
   B.special = 0;
   deselect();
@@ -1089,6 +1109,8 @@ async function enemyTurn() {
   for (const e of B.enemies) {
     if (e.dead || B.over) continue;
     e.block = 0;
+    await dotTick(e);
+    if (e.dead || B.over) continue;
     await enemyAct(e);
     await wait(260);
   }
@@ -1199,6 +1221,15 @@ async function enemyAct(e) {
 
 function hitPlayer(dmg, src, heavy) {
   const p = B.player;
+  if (p.st.evade > 0) {
+    p.st.evade--;
+    const e = pe(), u = FX.S.u;
+    FX.tween(e, { ox: -26 * u, alpha: 0.4 }, 90, 'out').then(() => FX.tween(e, { ox: 0, alpha: 1 }, 260, 'out'));
+    for (let i = 0; i < 12; i++) FX.spawn({ x: e.x + FX.rnd(-14, 14) * u, y: e.y - FX.rnd(0, 90) * u, vx: -80 * u, life: 0.4, size: FX.rnd(3, 6) * u, color: '#c8b0ff', type: 'square', rot: Math.random() * 3, alpha: 0.6 });
+    FX.text(e.x, e.y - 100 * u, 'Ausgewichen', { color: '#d0c0ff', size: 16 });
+    updateBattleUI();
+    return;
+  }
   const res = damage(p, dmg);
   impact(p, dmg, res, { heavy });
   if (res.hpLoss > 0) B.fin = Math.min(100, B.fin + res.hpLoss * FIN_PER_HPLOSS);
@@ -1291,3 +1322,84 @@ function explosion(x, y, scale = 1) {
   FX.shards(x, FX.S.groundY, { n: 10 * scale, color: '#4a4040' });
   FX.burst(x, y, { n: 24 * scale, speed: 520, color: '#ffd27a', grav: 600 * u });
 }
+
+/* ---------- Zauber-Animation (Arkanist) ---------- */
+async function castBolt(t, opts, k) {
+  const p = pe(), u = FX.S.u;
+  if (k === 0) await FX.tween(p, { sword: 1.3, lean: -0.06 }, 120, 'out');
+  const m = weaponTip(30), h = hitPoint(t);
+  const col = opts.holy ? B.ep.fx : B.ep.proj || '#c890ff';
+  FX.converge(m.x, m.y, { n: 8, color: col, radius: 0.4, home: 10, life: 0.2, stagger: 0.05 });
+  FX.light(m.x, m.y, { r: 80, color: col, life: 0.25 });
+  await wait(70);
+  await projectile(m.x, m.y, h.x, h.y, col, 170, opts.heavy ? 9 : 6);
+  FX.ring(h.x, h.y, { color: col, grow: 260, life: 0.3, lw: 4 });
+  FX.burst(h.x, h.y, { n: 12, speed: 220, color: col, type: 'glow', grav: 0 });
+}
+
+/* ---------- Brand und Gift am Zugbeginn des Gegners ---------- */
+async function dotTick(e) {
+  const u = FX.S.u, h = hitPoint(e);
+  if (e.st.poison > 0) {
+    const d = e.st.poison;
+    e.hp = Math.max(0, e.hp - d);
+    e.st.poison--;
+    e.ent.flash = 0.6;
+    for (let i = 0; i < 14; i++) FX.spawn({ x: h.x + FX.rnd(-16, 16) * u, y: h.y + FX.rnd(-20, 20) * u, vy: FX.rnd(-60, -20) * u, life: 0.8, size: FX.rnd(2, 4) * u, color: '#7aff5a', type: i % 2 ? 'bubble' : 'glow', alpha: 0.8 });
+    FX.text(h.x, h.y - 20 * u, String(d), { color: '#7aff5a', size: 22 });
+    if (e.hp <= 0) { killEnemy(e); updateBattleUI(); await wait(300); return; }
+    await wait(280);
+  }
+  if (e.st.burn > 0) {
+    const d = e.st.burn;
+    const res = damage(e, d);
+    if (!B.player.st.eternal) e.st.burn = Math.floor(e.st.burn / 2);
+    e.ent.flash = 0.6;
+    for (let i = 0; i < 18; i++) FX.spawn({ x: h.x + FX.rnd(-16, 16) * u, y: h.y + FX.rnd(-10, 30) * u, vy: FX.rnd(-120, -60) * u, life: 0.6, size: FX.rnd(3, 6) * u, grow: -5 * u, color: i % 2 ? '#ff7a2a' : '#ffd27a', type: 'glow', drag: 1 });
+    FX.light(h.x, h.y, { r: 100, color: '#ff7a2a', life: 0.3 });
+    if (res.hpLoss) FX.text(h.x + 10 * u, h.y - 10 * u, String(res.hpLoss), { color: '#ff9a4a', size: 22 });
+    if (e.hp <= 0) { killEnemy(e); updateBattleUI(); await wait(300); return; }
+    await wait(280);
+  }
+  updateBattleUI();
+}
+
+/* ---------- Karten-API: Erweiterungen der neuen Klassen ---------- */
+Object.assign(api, {
+  async bolt(t) {
+    if (!t) return;
+    await castBolt(t, { holy: true }, 0);
+    await animReturn();
+  },
+  async ignite(t, mult) {
+    if (!t || t.dead) return;
+    const b = (t.st.burn || 0) * mult;
+    t.st.burn = 0;
+    await castBolt(t, { holy: true, heavy: true }, 0);
+    const h = hitPoint(t);
+    explosion(h.x, h.y, 0.8);
+    if (b > 0) hitEnemy(t, b, { heavy: true, holy: true });
+    else FX.text(h.x, h.y - 30 * FX.S.u, 'kein Brand', { color: '#ffb080', size: 14 });
+    await animReturn();
+  },
+  multiplyStatus(key, f) {
+    for (const e of alive()) if (e.st[key]) { e.st[key] *= f; const h = hitPoint(e); FX.text(h.x, h.y - 40 * FX.S.u, `${STATUS[key].name} ×${f}`, { color: STATUS[key].color, size: 15 }); }
+    updateBattleUI();
+  },
+  refresh() { updateBattleUI(); },
+  async smokeBomb() {
+    const S = FX.S, u = S.u;
+    const cx = alive().reduce((s2, e) => s2 + e.ent.x, 0) / Math.max(1, alive().length);
+    FX.smoke(cx, S.groundY - 40 * u, { n: 26, color: '#4a4458', alpha: 0.6 });
+    FX.smoke(pe().x, pe().y - 40 * u, { n: 12, color: '#4a4458', alpha: 0.5 });
+    await wait(300);
+  },
+});
+const _sigil = api.sigil;
+api.sigil = async function (t) {
+  if (!t) return _sigil();
+  const h = hitPoint(t);
+  FX.halo({ x: h.x, y: h.y, r: 70, n: 10, color: '#ff8a7a', life: 0.7, spin: 1.5 });
+  FX.ring(h.x, h.y, { color: '#ff8a7a', grow: 120, life: 0.5, r0: 30, lw: 3 });
+  await wait(220);
+};

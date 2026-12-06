@@ -24,7 +24,7 @@ function showTitle() {
         ${saveData ? `<button class="btn big" id="t-cont">Fortsetzen <small>Akt ${saveData.act || 1} · ${EP(saveData.ep || 'fantasy').name} · Etage ${saveData.floor}</small></button>` : ''}
         <button class="btn big ${saveData ? 'ghost' : ''}" id="t-new">Neuer Run</button>
       </div>
-      <div class="ver">Stufe 2 · Vorhut · Akte 1–5</div>
+      <div class="ver">Stufe 3 · 4 Klassen · Akte 1–5</div>
     </div>`, 'title');
   $('#t-new').onclick = () => {
     if (saveData) {
@@ -60,8 +60,8 @@ function showClassSelect() {
       if (!c.playable) { toast(`${c.name}: ${c.blurb} (Stufe 2)`, 2200); return; }
       modal(`<div class="cls-detail" style="--c:${c.color}"><div class="cls-sigil big">${clsGlyph(el.dataset.id)}</div><h2>${c.name} · ${c.forms[0]}</h2><p>${c.blurb}</p>
         <div class="kv"><span>Leben</span><b>${c.hp}</b></div>
-        <div class="kv"><span>Spezial</span><b>${EPOCHS.map(e => e.special.name).join(' › ')}</b><small>${c.special.desc}</small></div>
-        <div class="kv"><span>Finisher</span><b>${EPOCHS.map(e => e.finisher.name).join(' › ')}</b><small>${c.finisher.desc} – in jeder Epoche anders inszeniert</small></div></div>`,
+        <div class="kv"><span>Spezial</span><b>${EPOCHS.map(e => formOf(el.dataset.id, e.id).special.name).join(' › ')}</b><small>${c.special.desc}</small></div>
+        <div class="kv"><span>Finisher</span><b>${EPOCHS.map(e => formOf(el.dataset.id, e.id).finisher.name).join(' › ')}</b><small>${c.finisher.desc} – in jeder Epoche anders inszeniert</small></div></div>`,
         [{ label: 'Zurück', value: false, cls: 'ghost' }, { label: 'Aufbrechen', value: true }]).then(ok => { if (ok) newRun(el.dataset.id); });
     };
   });
@@ -81,7 +81,7 @@ function newRun(cls) {
   const c = CLASSES[cls];
   G.run = {
     cls, hp: c.hp, maxHp: c.hp, gold: 99, act: 1, ep: 'fantasy', floor: 0,
-    deck: STARTER_DECK.map(id => ({ id, up: false, uid: uid() })),
+    deck: STARTERS[cls].map(id => ({ id, up: false, uid: uid() })),
     relics: [], gear: { weapon: null, armor: null }, splinters: 0, totalSplinters: 0,
     map: genMap(), pos: null, path: [],
   };
@@ -100,15 +100,15 @@ function migrate(r) {
 
 /* Spielfigur als Vorschau (Ausrüstung sichtbar) */
 function showHero(x, y, s = 1.2) {
-  const ep = EP(curEp());
-  const ent = { fig: ep.fig, x, y, s, face: 1, z: 3, sword: 0.35, ox: 0, oy: 0, gearW: gearVis('weapon'), gearA: gearVis('armor'), spot: true };
+  const f = curForm();
+  const ent = { fig: f.fig, ep: curEp(), gearMechW: gearMech('weapon'), gearMechA: gearMech('armor'), x, y, s, face: 1, z: 3, sword: 0.35, ox: 0, oy: 0, gearW: gearVis('weapon'), gearA: gearVis('armor'), spot: true };
   FX.S.entities = [ent];
   return ent;
 }
 function heroFx(ent, col = '#ffd27a') {
   if (!ent) return;
   const u = FX.S.u;
-  ent.gearW = gearVis('weapon'); ent.gearA = gearVis('armor');
+  ent.gearW = gearVis('weapon'); ent.gearA = gearVis('armor'); ent.gearMechW = gearMech('weapon'); ent.gearMechA = gearMech('armor');
   ent.flash = 1;
   FX.ring(ent.x, ent.y - 50 * u * ent.s, { color: col, grow: 300, life: 0.5, lw: 4, r0: 20 });
   FX.converge(ent.x, ent.y - 50 * u * ent.s, { n: 30, color: col, radius: 1.2, home: 6 });
@@ -129,7 +129,7 @@ async function offerItem(id, opts = {}) {
       <div class="io-slot">${I.slot}</div>
       <h2>${I.name}</h2>
       <p>${I.desc}</p>
-      ${cur ? `<div class="io-cur">Ersetzt: ${ITEMS[cur].icon} ${ITEMS[cur].name} – ${GEAR_MECH[ITEMS[cur].mech]}</div>` : ''}
+      ${cur ? `<div class="io-cur">Ersetzt: ${itemInfo(cur).icon} ${itemInfo(cur).name} – ${GEAR_MECH[ITEMS[cur].mech]}</div>` : ''}
     </div>`, [{ label: opts.cancel || 'Liegen lassen', value: false, cls: 'ghost' }, { label: opts.ok || 'Ausrüsten', value: true }]);
   if (ok) {
     equip(id);
@@ -278,7 +278,7 @@ async function enterNode(rr, i, el) {
 
 /* ---------- Belohnung ---------- */
 function rollCards(n, eliteBonus = false) {
-  const pool = r => Object.keys(CARDS).filter(id => CARDS[id].rar === r && (!CARDS[id].eps || CARDS[id].eps.includes(curEp())));
+  const pool = r => Object.keys(CARDS).filter(id => CARDS[id].rar === r && CARDS[id].cls === curCls() && (!CARDS[id].eps || CARDS[id].eps.includes(curEp())));
   const out = [];
   let guard = 0;
   while (out.length < n && guard++ < 50) {
@@ -322,7 +322,7 @@ function showReward(kind) {
         <div class="loot-row">🪙 <b>+${gold}</b> ${EP(r.ep).currency}</div>
         ${hasRelic('morgentau') ? `<div class="loot-row">${relicInfo('morgentau').icon} ${relicInfo('morgentau').name}: <b>+6 LP</b></div>` : ''}
         ${relic ? `<div class="loot-row relic-get">${relicInfo(relic).icon} <b>${relicInfo(relic).name}</b><small>${RELICS[relic].desc}</small></div>` : ''}
-        ${dropItem ? `<button class="loot-row item-get" id="loot-item">${ITEMS[dropItem].icon} <b>${ITEMS[dropItem].name}</b><small>${GEAR_MECH[ITEMS[dropItem].mech]} · antippen zum Ansehen</small></button>` : ''}
+        ${dropItem ? `<button class="loot-row item-get" id="loot-item">${itemInfo(dropItem).icon} <b>${itemInfo(dropItem).name}</b><small>${GEAR_MECH[ITEMS[dropItem].mech]} · antippen zum Ansehen</small></button>` : ''}
       </div>
       <h3>Wähle eine Karte</h3>
       <div class="choice-row" id="choices"></div>
@@ -417,7 +417,7 @@ function showShop() {
     setScreen(`
       <h1 class="scr-h">${{ fantasy: 'Wandernder Händler', steampunk: 'Automatenladen', modern: 'Schwarzmarkt', cyberpunk: 'Hehler im Hinterhof', scifi: 'Quartiermeister' }[r.ep]}</h1>
       <p class="muted center">„Alles hat seinen Preis – auch die Zeit.“</p>
-      <div class="shop-gear">${gearStock.map((x, k) => `<button class="shop-relic gearbuy ${x.sold ? 'sold' : ''}" data-gk="${k}"><span class="ri">${ITEMS[x.id].icon}</span><b>${ITEMS[x.id].name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}</div>
+      <div class="shop-gear">${gearStock.map((x, k) => `<button class="shop-relic gearbuy ${x.sold ? 'sold' : ''}" data-gk="${k}"><span class="ri">${itemInfo(x.id).icon}</span><b>${itemInfo(x.id).name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}</div>
       <div class="shop-cards" id="shop-cards"></div>
       <div class="shop-relics">${relics.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-k="${k}"><span class="ri">${relicInfo(x.id).icon}</span><b>${relicInfo(x.id).name}</b><small>${RELICS[x.id].desc}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}
         <button class="shop-relic remove ${removeUsed ? 'sold' : ''}" id="shop-rm"><span class="ri">✂️</span><b>Karte entfernen</b><small>Entferne eine Karte aus deinem Deck.</small><i class="price ${r.gold < removePrice ? 'no' : ''}">🪙 ${removePrice}</i></button>
@@ -530,7 +530,7 @@ const EVENTS = [
     { label: 'Riskieren', sub: '+6 Max-LP · −10 LP', ok: r.hp > 10, run() { r.maxHp += 6; r.hp = Math.max(1, r.hp - 10); return 'Es brennt, dann wirst du zäher.'; } },
     { label: 'Münze einwerfen', sub: '−15 · zufällige ungewöhnliche Karte', ok: r.gold >= 15, run() {
       r.gold -= 15;
-      const id = pick(Object.keys(CARDS).filter(k => CARDS[k].rar === 'uncommon' && (!CARDS[k].eps || CARDS[k].eps.includes(curEp()))));
+      const id = pick(Object.keys(CARDS).filter(k => CARDS[k].rar === 'uncommon' && CARDS[k].cls === curCls() && (!CARDS[k].eps || CARDS[k].eps.includes(curEp()))));
       r.deck.push({ id, up: false, uid: uid() });
       return `Du erhältst: ${cardName({ id })}.`;
     } },
@@ -563,7 +563,7 @@ function showEvent() {
       let res = o.run();
       if (o.item) {
         const id = rollItem();
-        if (id) { const ok = await offerItem(id); res = ok ? `Du rüstest ${ITEMS[id].icon} ${ITEMS[id].name} aus.` : `Du lässt ${ITEMS[id].name} liegen.`; }
+        if (id) { const ok = await offerItem(id); res = ok ? `Du rüstest ${itemInfo(id).icon} ${itemInfo(id).name} aus.` : `Du lässt ${itemInfo(id).name} liegen.`; }
         else res = 'Nichts Brauchbares mehr da.';
       }
       save(); renderTop();
@@ -694,7 +694,7 @@ async function showEpochenbruch() {
     if (!id) continue;
     const fake = document.createElement('div');
     fake.className = 'relic-melt';
-    fake.textContent = ITEMS[id].icon;
+    fake.textContent = itemInfo(id).icon;
     UI.screen.querySelector('.eb').appendChild(fake);
     await melt(fake, SPLINTER.item, '#ffcf6a');
     bump(SPLINTER.item);
@@ -728,12 +728,13 @@ async function showTauschhaus(gained) {
   r.gold = 99;
   r.maxHp = c.hp + 10 * (r.act - 1);
   r.hp = r.maxHp;
-  r.deck = STARTER_DECK.map(id => ({ id, up: false, uid: uid() }));
+  r.deck = STARTERS[r.cls].map(id => ({ id, up: false, uid: uid() }));
   if (r.heirloom) r.deck.push({ id: r.heirloom.id, up: r.heirloom.up, uid: uid(), heir: true });
   save();
   FX.setScene(next.scene);
   const S = FX.S, u = S.u;
-  const hero = { fig: EP(oldEp).fig, x: S.W / 2, y: S.groundY - 10 * u, s: 1.3, face: 1, z: 3, sword: 0.35, ox: 0, oy: 0, spot: true };
+  const oldF = formOf(r.cls, oldEp), newF = formOf(r.cls, next.id);
+  const hero = { fig: oldF.fig, ep: oldEp, x: S.W / 2, y: S.groundY - 10 * u, s: 1.3, face: 1, z: 3, sword: 0.35, ox: 0, oy: 0, spot: true };
   FX.S.entities = [hero];
   setScreen(`<div class="rift-intro"><div class="ri-small">Akt ${r.act}</div><div class="logo small" data-t="${next.name.toUpperCase()}" style="color:${next.color}">${next.name.toUpperCase()}</div><div class="ri-small">${next.region}</div></div>`, 'rift');
   await wait(900);
@@ -744,17 +745,17 @@ async function showTauschhaus(gained) {
   await wait(900);
   FX.flash(1, '255,255,255');
   FX.shake(0.6);
-  hero.fig = next.fig;
+  hero.fig = newF.fig; hero.ep = next.id;
   FX.ring(hero.x, hero.y - 60 * u, { color: next.color, grow: 800, life: 0.7, lw: 8 });
   FX.burst(hero.x, hero.y - 60 * u, { n: 60, speed: 400, color: next.color, type: 'glow', grav: 0 });
   FX.S.dimTarget = 0;
-  toast(`${EP(oldEp).form} → ${next.form}`, 2000);
+  toast(`${oldF.form} → ${newF.form}`, 2000);
   await wait(1400);
   renderTop();
 
   // Angebot
-  const pool = (rar) => Object.keys(CARDS).filter(id => CARDS[id].rar === rar && (!CARDS[id].eps || CARDS[id].eps.includes(next.id)));
-  const uniq = Object.keys(CARDS).filter(id => CARDS[id].eps && CARDS[id].eps.includes(next.id));
+  const pool = (rar) => Object.keys(CARDS).filter(id => CARDS[id].rar === rar && CARDS[id].cls === r.cls && (!CARDS[id].eps || CARDS[id].eps.includes(next.id)));
+  const uniq = Object.keys(CARDS).filter(id => CARDS[id].eps && CARDS[id].eps.includes(next.id) && CARDS[id].cls === r.cls);
   const pickN = (arr, n) => shuffle(arr).slice(0, n);
   const offers = [
     ...pickN(pool('common'), 3).map(id => ({ id, up: false })),
@@ -768,13 +769,13 @@ async function showTauschhaus(gained) {
     setScreen(`
       <div class="trade">
         <h1 class="scr-h glow">Tauschhaus</h1>
-        <p class="muted center">Akt ${r.act} · ${next.name} – du bist jetzt <b style="color:${next.color}">${next.form}</b>. Tausche Zeitsplitter gegen Karten, Dauerboni und Ausrüstung.</p>
+        <p class="muted center">Akt ${r.act} · ${next.name} – du bist jetzt <b style="color:${next.color}">${newF.form}</b>. Tausche Zeitsplitter gegen Karten, Dauerboni und Ausrüstung.</p>
         <div class="splinter-counter big">◆ <b>${r.splinters}</b> <small>Zeitsplitter${gained ? ` (+${gained})` : ''}</small></div>
         <div class="trade-deck"><span>Startdeck ${next.name}</span> ${r.deck.length} Karten${r.heirloom ? ` · Erbstück: <b>${cardName(r.heirloom)}${r.heirloom.up ? '+' : ''}</b>` : ''} <button class="mini-btn" id="tr-deck">ansehen</button></div>
         <h3>Karten</h3>
         <div class="shop-cards" id="tr-cards"></div>
         <h3>Ausrüstung</h3>
-        <div class="shop-relics">${gearOffers.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-g="${k}"><span class="ri">${ITEMS[x.id].icon}</span><b>${ITEMS[x.id].name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.splinters < x.price ? 'no' : ''}">◆ ${x.price}</i></button>`).join('')}</div>
+        <div class="shop-relics">${gearOffers.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-g="${k}"><span class="ri">${itemInfo(x.id).icon}</span><b>${itemInfo(x.id).name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.splinters < x.price ? 'no' : ''}">◆ ${x.price}</i></button>`).join('')}</div>
         <h3>Dauerboni</h3>
         <div class="shop-relics">${relicOffers.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-r="${k}"><span class="ri">${relicInfo(x.id).icon}</span><b>${relicInfo(x.id).name}</b><small>${RELICS[x.id].desc}</small><i class="price ${r.splinters < x.price ? 'no' : ''}">◆ ${x.price}</i></button>`).join('')}</div>
         <button class="btn big" id="tr-go">Aufbruch in Akt ${r.act}</button>
@@ -846,7 +847,7 @@ function showFinale() {
     <div class="panel center-panel eb-sum">
       <div class="ri-small">Alle fünf Epochen überstanden</div>
       <h1 class="scr-h glow">Der Bruch ist geheilt</h1>
-      <div class="finale-forms">${c.forms.map((f, i) => `<span style="--c:${EPOCHS[i].color}">${f}</span>`).join('<i>›</i>')}</div>
+      <div class="finale-forms">${EPOCHS.map((e, i) => `<span style="--c:${e.color}">${formOf(r.cls, e.id).form}</span>`).join('<i>›</i>')}</div>
       <div class="splinter-counter big">◆ <b>${score}</b> <small>Zeitsplitter gesamt</small></div>
       ${score > best ? '<div class="newbest">Neuer Bestwert!</div>' : `<div class="muted center">Bestwert: ${best}</div>`}
       <button class="btn big" id="f-new">Neuer Run</button>

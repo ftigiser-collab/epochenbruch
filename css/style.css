@@ -498,3 +498,5 @@ button { font-family: inherit; color: inherit; }
 .finale-forms i { opacity: .4; font-style: normal; }
 
 .screen.veiled { opacity: .06; pointer-events: none; transition: opacity .25s; }
+.ci-main.long { font-size: clamp(20px, 6.4vw, 40px); letter-spacing: 2px; }
+.cine.small .ci-main.long { font-size: 20px; }

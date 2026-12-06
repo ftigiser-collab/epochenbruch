@@ -42,9 +42,22 @@ function gearItem(slot) { const id = G.run && G.run.gear && G.run.gear[slot]; re
 function gearMech(slot) { const it = gearItem(slot); return it ? it.mech : null; }
 function gearVis(slot) { const it = gearItem(slot); return it ? it.vis : null; }
 const hasGear = mech => gearMech('weapon') === mech || gearMech('armor') === mech;
+const curCls = () => (G.run && G.run.cls) || 'vorhut';
+/* Gestalt der aktuellen Klasse in der aktuellen Epoche */
+function curForm() {
+  const ep = EP(curEp());
+  const c = curCls();
+  if (c === 'vorhut' || !CLASS_FORMS[c]) return Object.assign({ cls: 'vorhut' }, ep);
+  return Object.assign({}, ep, CLASS_FORMS[c][actIdx()], { fig: c, cls: c });
+}
+function formOf(c, epId) {
+  const ep = EP(epId);
+  if (c === 'vorhut' || !CLASS_FORMS[c]) return Object.assign({ cls: 'vorhut' }, ep);
+  return Object.assign({}, ep, CLASS_FORMS[c][EP_INDEX(epId)], { fig: c, cls: c });
+}
 function playerStyle() {
-  if (gearVis('weapon') === 'sledge') return 'melee';
-  return EP(curEp()).style;
+  if (curCls() === 'vorhut' && gearVis('weapon') === 'sledge') return 'melee';
+  return curForm().style;
 }
 function equip(id) {
   const r = G.run, it = ITEMS[id];
@@ -54,7 +67,16 @@ function equip(id) {
   if (it.mech === 'a_hp') { r.maxHp += 15; r.hp += 15; }
   return old;
 }
-function itemInfo(id) { const it = ITEMS[id]; return { name: it.name, icon: it.icon, desc: GEAR_MECH[it.mech], slot: it.slot === 'weapon' ? 'Waffe' : 'Rüstung' }; }
+const MECH_ICON = { w_dmg: '🔥', w_charge: '⚡', w_open: '💥', a_hp: '🛡️', a_thorns: '🌵', a_block: '🔰' };
+function itemInfo(id) {
+  const it = ITEMS[id], c = curCls();
+  let name = it.name, icon = it.icon;
+  if (c !== 'vorhut' && GEAR_NOUN[c]) {
+    name = GEAR_PREFIX[it.mech] + GEAR_NOUN[c][it.slot][EP_INDEX(it.ep)];
+    icon = MECH_ICON[it.mech];
+  }
+  return { name, icon, desc: GEAR_MECH[it.mech], slot: it.slot === 'weapon' ? 'Waffe' : 'Rüstung' };
+}
 
 /* Relikte in der Gestalt der aktuellen Epoche */
 function relicInfo(id, ep = curEp()) {
@@ -64,7 +86,7 @@ function relicInfo(id, ep = curEp()) {
 }
 
 /* ---------- Karten-Helfer ---------- */
-const SCALED = ['dmg', 'blk', 'thorns', 'plated', 'per'];
+const SCALED = ['dmg', 'blk', 'thorns', 'plated', 'per', 'burn', 'poison', 'mark'];
 function cardVals(ci) {
   const d = CARDS[ci.id];
   const v = Object.assign({}, d.v, ci.up ? d.up : {});
@@ -86,7 +108,7 @@ function cardCost(ci) {
   return v.cost !== undefined ? v.cost : CARDS[ci.id].cost;
 }
 function calcDmg(base, src, tgt) {
-  let d = base + ((src && src.st.str) || 0);
+  let d = base + ((src && src.st.str) || 0) + ((tgt && !tgt.isPlayer && tgt.st.mark) || 0);
   if (src && src.st.weak > 0) d *= 0.75;
   if (tgt && tgt.st.vuln > 0) d *= 1.5;
   return Math.max(0, Math.floor(d));
@@ -147,7 +169,7 @@ async function banner(text, sub = '', ms = 1100, cls = '') {
   await wait(250);
 }
 function showCine(text, sub = '') {
-  UI.cine.innerHTML = `<div class="ci-main" data-t="${text}">${text}</div>${sub ? `<div class="ci-sub">${sub}</div>` : ''}`;
+  UI.cine.innerHTML = `<div class="ci-main${text.length > 12 ? ' long' : ''}" data-t="${text}">${text}</div>${sub ? `<div class="ci-sub">${sub}</div>` : ''}`;
   UI.cine.className = 'cine';
   void UI.cine.offsetWidth;
   UI.cine.classList.add('show');
@@ -201,7 +223,7 @@ function renderTop() {
     <div class="tb-stat hp">❤ <b>${r.hp}</b><small>/${r.maxHp}</small></div>
     <div class="tb-stat gold">🪙 <b>${r.gold}</b></div>
     <div class="tb-stat floor"><span style="color:${EP(r.ep).color}">${EP(r.ep).name}</span> · <b>${r.floor}</b>/9</div>
-    <div class="tb-relics">${['weapon', 'armor'].filter(sl => r.gear[sl]).map(sl => `<span class="gear" data-g="${r.gear[sl]}">${ITEMS[r.gear[sl]].icon}</span>`).join('')}${r.relics.map(id => `<span class="relic" data-r="${id}">${relicInfo(id).icon}</span>`).join('')}</div>
+    <div class="tb-relics">${['weapon', 'armor'].filter(sl => r.gear[sl]).map(sl => `<span class="gear" data-g="${r.gear[sl]}">${itemInfo(r.gear[sl]).icon}</span>`).join('')}${r.relics.map(id => `<span class="relic" data-r="${id}">${relicInfo(id).icon}</span>`).join('')}</div>
     <button class="tb-deck" id="tb-deck">🂠 ${r.deck.length}</button>`;
   UI.top.querySelectorAll('.relic').forEach(el => {
     el.onclick = () => { const R = relicInfo(el.dataset.r); toast(`${R.icon} ${R.name}: ${R.desc}`, 2600); };
