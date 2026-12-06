@@ -34,12 +34,53 @@ function loadSave() {
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* egal */ } }
 
 const hasRelic = id => !!(G.run && G.run.relics.includes(id));
+const curEp = () => (G.run && G.run.ep) || 'fantasy';
+const actIdx = () => EP_INDEX(curEp());
+
+/* Ausrüstung */
+function gearItem(slot) { const id = G.run && G.run.gear && G.run.gear[slot]; return id ? ITEMS[id] : null; }
+function gearMech(slot) { const it = gearItem(slot); return it ? it.mech : null; }
+function gearVis(slot) { const it = gearItem(slot); return it ? it.vis : null; }
+const hasGear = mech => gearMech('weapon') === mech || gearMech('armor') === mech;
+function playerStyle() {
+  if (gearVis('weapon') === 'sledge') return 'melee';
+  return EP(curEp()).style;
+}
+function equip(id) {
+  const r = G.run, it = ITEMS[id];
+  const old = r.gear[it.slot];
+  if (old && ITEMS[old].mech === 'a_hp') { r.maxHp -= 15; r.hp = Math.min(r.hp, r.maxHp); }
+  r.gear[it.slot] = id;
+  if (it.mech === 'a_hp') { r.maxHp += 15; r.hp += 15; }
+  return old;
+}
+function itemInfo(id) { const it = ITEMS[id]; return { name: it.name, icon: it.icon, desc: GEAR_MECH[it.mech], slot: it.slot === 'weapon' ? 'Waffe' : 'Rüstung' }; }
+
+/* Relikte in der Gestalt der aktuellen Epoche */
+function relicInfo(id, ep = curEp()) {
+  const base = RELICS[id];
+  const f = RELIC_FLAVOR[ep] && RELIC_FLAVOR[ep][id];
+  return { name: f ? f[0] : base.name, icon: f ? f[1] : base.icon, desc: base.desc };
+}
 
 /* ---------- Karten-Helfer ---------- */
+const SCALED = ['dmg', 'blk', 'thorns', 'plated', 'per'];
 function cardVals(ci) {
   const d = CARDS[ci.id];
-  return ci.up ? Object.assign({}, d.v, d.up) : d.v;
+  const v = Object.assign({}, d.v, ci.up ? d.up : {});
+  const k = EP_SCALE[actIdx()];
+  if (k !== 1) for (const key of SCALED) if (typeof v[key] === 'number') v[key] = Math.round(v[key] * k);
+  return v;
 }
+function cardName(ci) {
+  const f = CARD_FLAVOR[curEp()] && CARD_FLAVOR[curEp()][ci.id];
+  return f ? f[0] : CARDS[ci.id].name;
+}
+function cardArt(ci) {
+  const f = CARD_FLAVOR[curEp()] && CARD_FLAVOR[curEp()][ci.id];
+  return ART[(f && f[1]) || CARDS[ci.id].art] || '';
+}
+function atkBonus() { return hasGear('w_dmg') ? 3 : 0; }
 function cardCost(ci) {
   const v = cardVals(ci);
   return v.cost !== undefined ? v.cost : CARDS[ci.id].cost;
@@ -56,11 +97,11 @@ function cardText(ci, battle) {
   return d.text.replace(/\{(\w+)\}/g, (m, k) => {
     if (k === 'dmg') {
       if (battle && B) {
-        const val = calcDmg(v.dmg, B.player, null);
+        const val = calcDmg(v.dmg + atkBonus(), B.player, null);
         const cls = val > v.dmg ? 'buffed' : val < v.dmg ? 'nerfed' : '';
         return `<b class="${cls}">${val}</b>`;
       }
-      return `<b>${v.dmg}</b>`;
+      return `<b class="${atkBonus() ? 'buffed' : ''}">${v.dmg + atkBonus()}</b>`;
     }
     if (k === 'block') return battle && B ? `<b>${B.player.block}</b>` : 'X';
     return `<b>${v[k]}</b>`;
@@ -69,12 +110,14 @@ function cardText(ci, battle) {
 function cardEl(ci, opts = {}) {
   const d = CARDS[ci.id];
   const div = document.createElement('div');
-  div.className = `card t-${d.type} r-${d.rar}${ci.up ? ' up' : ''}`;
+  div.className = `card t-${d.type} r-${d.rar} ep-${curEp()}${ci.up ? ' up' : ''}`;
   div.innerHTML = `
+    ${ci.up ? '<div class="c-upglow"></div>' : ''}
     <div class="c-frame"></div>
     <div class="c-cost">${cardCost(ci)}</div>
-    <div class="c-name">${d.name}${ci.up ? '+' : ''}</div>
-    <div class="c-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ART[d.art] || ''}</svg></div>
+    <div class="c-name">${cardName(ci)}${ci.up ? '+' : ''}</div>
+    <div class="c-art">${ci.up ? '<div class="c-rays"></div>' : ''}<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${cardArt(ci)}</svg></div>
+    ${ci.up ? '<div class="c-upbadge">▲</div><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>' : ''}
     <div class="c-type">${TYPE_LABEL[d.type]}${d.ex ? ' · Verbr.' : ''}</div>
     <div class="c-text"><span>${cardText(ci, opts.battle)}</span></div>`;
   return div;
@@ -157,11 +200,14 @@ function renderTop() {
   UI.top.innerHTML = `
     <div class="tb-stat hp">❤ <b>${r.hp}</b><small>/${r.maxHp}</small></div>
     <div class="tb-stat gold">🪙 <b>${r.gold}</b></div>
-    <div class="tb-stat floor">Akt 1 · <b>${r.floor}</b>/9</div>
-    <div class="tb-relics">${r.relics.map(id => `<span class="relic" data-r="${id}">${RELICS[id].icon}</span>`).join('')}</div>
+    <div class="tb-stat floor"><span style="color:${EP(r.ep).color}">${EP(r.ep).name}</span> · <b>${r.floor}</b>/9</div>
+    <div class="tb-relics">${['weapon', 'armor'].filter(sl => r.gear[sl]).map(sl => `<span class="gear" data-g="${r.gear[sl]}">${ITEMS[r.gear[sl]].icon}</span>`).join('')}${r.relics.map(id => `<span class="relic" data-r="${id}">${relicInfo(id).icon}</span>`).join('')}</div>
     <button class="tb-deck" id="tb-deck">🂠 ${r.deck.length}</button>`;
   UI.top.querySelectorAll('.relic').forEach(el => {
-    el.onclick = () => { const R = RELICS[el.dataset.r]; toast(`${R.icon} ${R.name}: ${R.desc}`, 2600); };
+    el.onclick = () => { const R = relicInfo(el.dataset.r); toast(`${R.icon} ${R.name}: ${R.desc}`, 2600); };
+  });
+  UI.top.querySelectorAll('.gear').forEach(el => {
+    el.onclick = () => { const I = itemInfo(el.dataset.g); toast(`${I.icon} ${I.name} (${I.slot}): ${I.desc}`, 2800); };
   });
   $('#tb-deck').onclick = () => {
     const sorted = r.deck.slice().sort((a, b) => a.id.localeCompare(b.id));

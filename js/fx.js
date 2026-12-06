@@ -13,7 +13,7 @@ const FX = (() => {
     t: 0, timeScale: 1, tsTarget: 1,
     scene: 'title', dim: 0, dimTarget: 0, bars: 0, barsTarget: 0,
     freeze: 0, trauma: 0, flash: 0, flashColor: '255,255,255',
-    tint: 0, tintColor: '255,200,120',
+    tint: 0, tintColor: '255,200,120', glitch: 0,
     entities: [], ambient: true, sceneFade: 0,
   };
 
@@ -111,6 +111,8 @@ const FX = (() => {
     const g = bgCanvas.getContext('2d');
     g.scale(S.DPR, S.DPR);
     sceneState.torches = [];
+    sceneState.amb = null;
+    sceneState.ember = null;
     const fn = SCENES[S.scene] || SCENES.fantasy;
     fn(g, S.W, S.H, S.groundY, S.u);
   }
@@ -289,19 +291,201 @@ const FX = (() => {
     sceneState.fog = null;
   };
 
+
+  SCENES.steampunk = (g, W, H, gy, u) => {
+    const rand = seeded(21);
+    const sky = g.createLinearGradient(0, 0, 0, gy);
+    sky.addColorStop(0, '#02121a'); sky.addColorStop(0.5, '#06303a'); sky.addColorStop(1, '#0c4a50');
+    g.fillStyle = sky; g.fillRect(0, 0, W, gy);
+    // Lichtschächte von oben
+    for (let i = 0; i < 5; i++) {
+      const x = rand() * W, w = (30 + rand() * 50) * u;
+      const gr = g.createLinearGradient(0, 0, 0, gy);
+      gr.addColorStop(0, 'rgba(160,255,240,0.13)'); gr.addColorStop(1, 'rgba(160,255,240,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x - w * 0.3, 0); g.lineTo(x + w * 0.3, 0); g.lineTo(x + w + 40 * u, gy); g.lineTo(x - w + 40 * u, gy); g.fill();
+    }
+    // Art-déco-Türme hinter Glas
+    for (let layer = 0; layer < 2; layer++) {
+      const col = layer ? '#05222a' : '#0a3640';
+      for (let i = 0; i < 9; i++) {
+        const x = (i / 8) * W + (rand() - 0.5) * 40, w = (24 + rand() * 30) * u, h = gy * (0.35 + rand() * 0.45) * (layer ? 0.8 : 1);
+        g.fillStyle = col;
+        g.fillRect(x - w / 2, gy - h, w, h);
+        g.beginPath(); g.moveTo(x - w / 2, gy - h); g.lineTo(x, gy - h - w * 0.8); g.lineTo(x + w / 2, gy - h); g.fill();
+        for (let k = 0; k < 8; k++) {
+          if (rand() < 0.45) {
+            g.fillStyle = `rgba(255,${190 + rand() * 50 | 0},110,${layer ? 0.5 : 0.8})`;
+            g.fillRect(x - w / 2 + 3 + rand() * (w - 8), gy - h + 6 + rand() * (h - 12), 2.5 * u, 3.5 * u);
+          }
+        }
+      }
+    }
+    // Glasbogen und Messingrahmen
+    g.strokeStyle = 'rgba(208,160,90,0.55)'; g.lineWidth = 6 * u;
+    g.beginPath(); g.arc(W / 2, gy + W * 0.1, W * 0.75, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (1.08 + i * 0.14);
+      g.lineWidth = 3 * u;
+      g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * W * 0.75, gy + W * 0.1 + Math.sin(a) * W * 0.75); g.lineTo(W / 2 + Math.cos(a) * W * 0.3, gy); g.stroke();
+    }
+    floorPlane(g, W, H, gy, '#2a2216', '#0e0a06', 'rgba(220,170,100,0.25)');
+    sceneState.torches = [
+      { x: W * 0.06, y: gy - 50 * u, color: '#ffcf6a', r: 120 },
+      { x: W * 0.94, y: gy - 50 * u, color: '#ffcf6a', r: 120 },
+    ];
+    sceneState.ember = null; sceneState.amb = 'bubbles';
+    sceneState.fog = 'rgba(120,220,220,0.05)';
+  };
+
+  SCENES.modern = (g, W, H, gy, u) => {
+    const rand = seeded(31);
+    const sky = g.createLinearGradient(0, 0, 0, gy);
+    sky.addColorStop(0, '#1a0e12'); sky.addColorStop(0.5, '#5a2418'); sky.addColorStop(1, '#c0602a');
+    g.fillStyle = sky; g.fillRect(0, 0, W, gy);
+    const sun = g.createRadialGradient(W * 0.3, gy * 0.75, 0, W * 0.3, gy * 0.75, W * 0.5);
+    sun.addColorStop(0, 'rgba(255,170,80,0.5)'); sun.addColorStop(1, 'rgba(255,170,80,0)');
+    g.fillStyle = sun; g.fillRect(0, 0, W, gy);
+    // Rauchsäulen
+    for (let i = 0; i < 3; i++) {
+      const x = W * (0.15 + i * 0.35 + rand() * 0.1);
+      for (let k = 0; k < 14; k++) {
+        g.fillStyle = `rgba(30,24,26,${0.18 + rand() * 0.12})`;
+        g.beginPath(); g.arc(x + k * 6 * u + rand() * 10, gy * 0.85 - k * gy * 0.06, (12 + k * 4) * u, 0, 7); g.fill();
+      }
+    }
+    // Ruinen
+    for (let layer = 0; layer < 2; layer++) {
+      g.fillStyle = layer ? '#120c0c' : '#241818';
+      for (let i = 0; i < 8; i++) {
+        const x = (i / 7) * W + (rand() - 0.5) * 30, w = (30 + rand() * 40) * u, h = gy * (0.25 + rand() * 0.4) * (layer ? 0.75 : 1);
+        g.beginPath();
+        g.moveTo(x - w / 2, gy);
+        g.lineTo(x - w / 2, gy - h);
+        g.lineTo(x - w / 6, gy - h - rand() * 20 * u);
+        g.lineTo(x + w / 8, gy - h + rand() * 30 * u);
+        g.lineTo(x + w / 2, gy - h * (0.6 + rand() * 0.3));
+        g.lineTo(x + w / 2, gy); g.fill();
+        if (!layer) for (let k = 0; k < 5; k++) {
+          g.fillStyle = rand() < 0.2 ? 'rgba(255,140,60,0.7)' : 'rgba(0,0,0,0.6)';
+          g.fillRect(x - w / 2 + 4 + rand() * (w - 10), gy - h * 0.8 + rand() * h * 0.6, 4 * u, 5 * u);
+          g.fillStyle = '#241818';
+        }
+      }
+    }
+    floorPlane(g, W, H, gy, '#2a2420', '#0c0a08', 'rgba(200,170,140,0.18)');
+    sceneState.torches = [
+      { x: W * 0.06, y: gy - 30 * u, color: '#ff7a2a', r: 140 },
+      { x: W * 0.94, y: gy - 30 * u, color: '#ff7a2a', r: 140 },
+    ];
+    sceneState.ember = '#ff9a4a'; sceneState.amb = 'ash';
+    sceneState.fog = 'rgba(80,60,60,0.08)';
+  };
+
+  SCENES.cyberpunk = (g, W, H, gy, u) => {
+    const rand = seeded(41);
+    const sky = g.createLinearGradient(0, 0, 0, gy);
+    sky.addColorStop(0, '#05030e'); sky.addColorStop(0.6, '#1a0a2e'); sky.addColorStop(1, '#3a1048');
+    g.fillStyle = sky; g.fillRect(0, 0, W, gy);
+    const neon = ['#ff3fb4', '#4ff0ff', '#ffcf4a', '#a06aff'];
+    for (let layer = 0; layer < 3; layer++) {
+      const col = ['#160c26', '#0e0818', '#08040e'][layer];
+      for (let i = 0; i < 10; i++) {
+        const x = (i / 9) * W + (rand() - 0.5) * 30, w = (22 + rand() * 34) * u * (1 - layer * 0.15);
+        const h = gy * (0.4 + rand() * 0.55) * (1 - layer * 0.18);
+        g.fillStyle = col;
+        g.fillRect(x - w / 2, gy - h, w, h);
+        for (let k = 0; k < 14; k++) {
+          if (rand() < 0.4) {
+            g.fillStyle = rand() < 0.7 ? `rgba(120,200,255,${0.25 + layer * 0.1})` : `rgba(255,80,200,${0.3 + layer * 0.1})`;
+            g.fillRect(x - w / 2 + 2 + rand() * (w - 5), gy - h + 4 + rand() * (h - 8), 2 * u, 2 * u);
+          }
+        }
+        if (layer === 2 && rand() < 0.6) {
+          const c = neon[(rand() * 4) | 0], sw = w * 0.7, sh = 10 * u, sy = gy - h * (0.3 + rand() * 0.5);
+          const ng = g.createRadialGradient(x, sy, 0, x, sy, sw);
+          const [r, gg, b] = hexToRgb(c);
+          ng.addColorStop(0, `rgba(${r},${gg},${b},0.45)`); ng.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+          g.fillStyle = ng; g.fillRect(x - sw, sy - sw, sw * 2, sw * 2);
+          g.fillStyle = c; g.fillRect(x - sw / 2, sy - sh / 2, sw, sh);
+          g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x - sw / 2 + 2, sy - 1, sw - 4, 2);
+        }
+      }
+    }
+    const fl = g.createLinearGradient(0, gy - 30, 0, H);
+    fl.addColorStop(0, '#1a0e24'); fl.addColorStop(0.4, '#08050e'); fl.addColorStop(1, '#020104');
+    g.fillStyle = fl; g.fillRect(0, gy - 30, W, H - gy + 30);
+    for (let i = 0; i < 18; i++) {
+      const x = rand() * W, c = neon[(rand() * 4) | 0];
+      const [r, gg, b] = hexToRgb(c);
+      const rg = g.createLinearGradient(0, gy - 30, 0, gy + 90 * u);
+      rg.addColorStop(0, `rgba(${r},${gg},${b},0.35)`); rg.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+      g.fillStyle = rg; g.fillRect(x, gy - 30, (2 + rand() * 5) * u, 120 * u);
+    }
+    sceneState.torches = [
+      { x: W * 0.05, y: gy - 70 * u, color: '#ff3fb4', r: 130 },
+      { x: W * 0.95, y: gy - 70 * u, color: '#4ff0ff', r: 130 },
+    ];
+    sceneState.ember = null; sceneState.amb = 'rain';
+    sceneState.fog = 'rgba(160,80,220,0.06)';
+  };
+
+  SCENES.scifi = (g, W, H, gy, u) => {
+    const rand = seeded(51);
+    g.fillStyle = '#02040a'; g.fillRect(0, 0, W, gy);
+    drawStars(g, W, H, 180, gy, rand);
+    // Planet mit Ring
+    const px = W * 0.72, py = gy * 0.42, pr = 70 * u;
+    const pg = g.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr);
+    pg.addColorStop(0, '#9ad8ff'); pg.addColorStop(0.5, '#2a6ab0'); pg.addColorStop(1, '#06142a');
+    g.fillStyle = pg; g.beginPath(); g.arc(px, py, pr, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(180,220,255,0.5)'; g.lineWidth = 3 * u;
+    g.beginPath(); g.ellipse(px, py, pr * 1.7, pr * 0.32, -0.25, 0, Math.PI * 2); g.stroke();
+    const at = g.createRadialGradient(px, py, pr, px, py, pr * 1.4);
+    at.addColorStop(0, 'rgba(100,180,255,0.3)'); at.addColorStop(1, 'rgba(100,180,255,0)');
+    g.fillStyle = at; g.fillRect(px - pr * 2, py - pr * 2, pr * 4, pr * 4);
+    // Stationsfenster-Rahmen
+    g.fillStyle = '#0c1220';
+    g.fillRect(0, 0, W, gy * 0.08);
+    g.fillRect(0, gy * 0.82, W, gy * 0.2);
+    for (let i = 0; i <= 4; i++) {
+      const x = W * i / 4;
+      g.fillRect(x - 7 * u, 0, 14 * u, gy);
+      g.fillStyle = 'rgba(70,184,255,0.5)'; g.fillRect(x - 1 * u, gy * 0.1, 2 * u, gy * 0.7); g.fillStyle = '#0c1220';
+    }
+    // Boden: leuchtendes Raster
+    const fl = g.createLinearGradient(0, gy - 30, 0, H);
+    fl.addColorStop(0, '#101a2c'); fl.addColorStop(0.4, '#060a14'); fl.addColorStop(1, '#020306');
+    g.fillStyle = fl; g.fillRect(0, gy - 30, W, H - gy + 30);
+    g.strokeStyle = 'rgba(70,184,255,0.35)'; g.lineWidth = 1;
+    const vx = W / 2, vy = gy - 160;
+    for (let i = -10; i <= 10; i++) {
+      const x = W / 2 + i * W * 0.14, k = (gy - 30 - vy) / (H - vy);
+      g.beginPath(); g.moveTo(lerp(vx, x, k), gy - 30); g.lineTo(x, H); g.stroke();
+    }
+    for (let j = 0; j < 8; j++) { const y = gy - 30 + Math.pow(j / 8, 1.8) * H * 0.25; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    sceneState.torches = [
+      { x: W * 0.06, y: gy - 60 * u, color: '#46b8ff', r: 120 },
+      { x: W * 0.94, y: gy - 60 * u, color: '#46b8ff', r: 120 },
+    ];
+    sceneState.ember = null; sceneState.amb = 'motes';
+    sceneState.fog = 'rgba(70,140,255,0.05)';
+  };
+
   SCENES.map = (g, W, H, gy, u) => {
-    SCENES.fantasy(g, W, H, gy, u);
+    (SCENES[sceneState.mapBase] || SCENES.fantasy)(g, W, H, gy, u);
     g.fillStyle = 'rgba(4,4,12,0.62)';
     g.fillRect(0, 0, W, H);
     sceneState.torches = [];
-    sceneState.fog = 'rgba(160,140,200,0.04)';
+    sceneState.fog = null;
   };
 
   SCENES.rift = (g, W, H, gy, u) => {
     SCENES.title(g, W, H, gy, u);
   };
 
-  function setScene(name) {
+  function setScene(name, mapBase) {
+    if (mapBase) sceneState.mapBase = mapBase;
     S.scene = name;
     buildBackground();
   }
@@ -400,7 +584,7 @@ const FX = (() => {
       c.globalCompositeOperation = 'lighter';
       if (p.type === 'glow') {
         c.globalAlpha = Math.min(1, k * 1.5) * p.alpha;
-        const s = p.size * 4;
+        const s = Math.max(0, p.size * 4);
         c.drawImage(glow(p.color), p.x - s / 2, p.y - s / 2, s, s);
       } else if (p.type === 'spark') {
         c.globalAlpha = k * p.alpha;
@@ -418,7 +602,25 @@ const FX = (() => {
         c.globalAlpha = k * k;
         c.strokeStyle = p.color;
         c.lineWidth = p.lw * k + 1;
-        c.beginPath(); c.ellipse(p.x, p.y, p.size, p.size * (p.flat || 1), 0, 0, Math.PI * 2); c.stroke();
+        if (p.size > 0) { c.beginPath(); c.ellipse(p.x, p.y, p.size, p.size * (p.flat || 1), 0, 0, Math.PI * 2); c.stroke(); }
+      } else if (p.type === 'bubble') {
+        c.globalAlpha = Math.min(1, k * 2) * p.alpha;
+        c.strokeStyle = p.color; c.lineWidth = 1;
+        const bx = p.x + Math.sin(S.t * 3 + (p.wob || 0)) * 3 * S.u;
+        c.beginPath(); c.arc(bx, p.y, p.size, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = p.color; c.globalAlpha *= 0.6;
+        c.beginPath(); c.arc(bx - p.size * 0.35, p.y - p.size * 0.35, p.size * 0.25, 0, Math.PI * 2); c.fill();
+      } else if (p.type === 'square') {
+        c.globalAlpha = Math.min(1, k * 1.5) * p.alpha;
+        c.fillStyle = p.color;
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        c.restore();
+      } else if (p.type === 'rain') {
+        c.globalAlpha = p.alpha;
+        c.strokeStyle = p.color; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * 0.02, p.y - p.vy * 0.02); c.stroke();
+        if (p.y > S.groundY + 20 * S.u) { p.life = 0; if (Math.random() < 0.3) spawn({ x: p.x, y: p.y, type: 'ring', size: 1, grow: 30 * S.u, life: 0.25, color: '#a0b8ff', lw: 1 }); }
       } else if (p.type === 'shard') {
         c.globalCompositeOperation = 'source-over';
         c.globalAlpha = Math.min(1, k * 2);
@@ -619,12 +821,23 @@ const FX = (() => {
         const cols = ['#d9a441', '#ff7a3c', '#a6c46a', '#ff3fb4', '#46b8ff'];
         const x = S.W / 2 + rnd(-12, 12) * S.u;
         spawn({ x, y: rnd(S.H * 0.1, S.H * 0.95), vx: rnd(-80, 80) * S.u, vy: rnd(-30, 30) * S.u, life: rnd(1.5, 3.5), size: rnd(1.5, 3.5) * S.u, color: cols[(Math.random() * 5) | 0], type: 'glow', drag: 0.4, alpha: 0.9 });
+      } else if (sceneState.amb === 'bubbles') {
+        spawn({ x: rnd(0, S.W), y: S.groundY + rnd(0, 60) * S.u, vx: 0, vy: rnd(-60, -25) * S.u, life: rnd(3, 6), size: rnd(1.5, 4) * S.u, color: '#bff0ff', type: 'bubble', alpha: 0.7, wob: rnd(0, 6) });
+      } else if (sceneState.amb === 'motes') {
+        spawn({ x: rnd(0, S.W), y: rnd(S.H * 0.1, S.groundY + 30 * S.u), vx: rnd(-8, 8) * S.u, vy: rnd(-12, 4) * S.u, life: rnd(2, 4), size: rnd(1, 2.2) * S.u, color: '#8fd8ff', type: 'glow', alpha: 0.6 });
+      } else if (sceneState.amb === 'ash') {
+        spawn({ x: rnd(0, S.W * 1.2), y: rnd(-20, S.groundY * 0.6), vx: rnd(-30, -10) * S.u, vy: rnd(15, 40) * S.u, life: rnd(3, 5), size: rnd(1.5, 3) * S.u, color: '#6a6060', type: 'smoke', alpha: 0.5 });
+        if (Math.random() < 0.5) spawn({ x: rnd(0, S.W), y: S.groundY + rnd(-10, 40) * S.u, vx: rnd(-15, 15) * S.u, vy: rnd(-50, -20) * S.u, life: rnd(2, 4), size: rnd(1, 2) * S.u, color: sceneState.ember, type: 'glow', drag: 0.2, alpha: 0.7 });
       } else if (sceneState.ember) {
         spawn({ x: rnd(0, S.W), y: S.groundY + rnd(-10, 40) * S.u, vx: rnd(-15, 15) * S.u, vy: rnd(-50, -20) * S.u, life: rnd(2, 4), size: rnd(1, 2.2) * S.u, color: sceneState.ember, type: 'glow', drag: 0.2, alpha: 0.7 });
       }
     }
+    if (sceneState.amb === 'rain') {
+      for (let i = 0; i < 4; i++) spawn({ x: rnd(-40, S.W + 40), y: rnd(-30, S.H * 0.3), vx: -60 * S.u, vy: rnd(700, 900) * S.u, life: 0.9, size: 1, color: '#a0b8ff', type: 'rain', alpha: 0.35 });
+    }
     // Fackelflammen
     for (const t of sceneState.torches) {
+      if (sceneState.amb === 'rain' || sceneState.amb === 'motes' || sceneState.amb === 'bubbles') continue;
       if (Math.random() < 0.7) spawn({ x: t.x + rnd(-4, 4) * S.u, y: t.y, vx: rnd(-10, 10) * S.u, vy: rnd(-90, -50) * S.u, life: rnd(0.3, 0.6), size: rnd(3, 6) * S.u, color: t.color, type: 'glow', drag: 1, grow: -6 * S.u });
     }
   }
@@ -723,6 +936,20 @@ const FX = (() => {
       c.fillStyle = `rgba(${S.flashColor},${S.flash})`;
       c.fillRect(0, 0, S.W, S.H);
     }
+    if (S.glitch > 0.02) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      const n = 3 + (S.glitch * 8 | 0);
+      for (let i = 0; i < n; i++) {
+        const y = Math.random() * cv.height, h = (4 + Math.random() * 30) * S.DPR, dx = (Math.random() - 0.5) * 60 * S.glitch * S.DPR;
+        try { c.drawImage(cv, 0, y, cv.width, h, dx, y, cv.width, h); } catch (e) { /* egal */ }
+      }
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = `rgba(255,40,180,${0.06 * Math.min(1, S.glitch)})`; c.fillRect(Math.random() * 8 * S.DPR, 0, cv.width, cv.height);
+      c.fillStyle = `rgba(40,240,255,${0.05 * Math.min(1, S.glitch)})`; c.fillRect(-Math.random() * 8 * S.DPR, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'source-over';
+      c.setTransform(S.DPR, 0, 0, S.DPR, 0, 0);
+    }
+    S.glitch = Math.max(0, (S.glitch || 0) - rdt * 2.2);
     if (S.bars > 0.005) {
       const bh = S.H * 0.11 * S.bars;
       c.fillStyle = '#000';
@@ -740,11 +967,13 @@ const FX = (() => {
     const x = e.x + (e.ox || 0), y = e.y + (e.oy || 0);
     const sc = (e.s || 1) * S.u;
     // Schatten
-    c.globalAlpha = 0.5 * (e.alpha === undefined ? 1 : e.alpha);
-    c.fillStyle = '#000';
-    c.beginPath();
-    c.ellipse(e.x + (e.ox || 0), e.y + 2 * S.u, (e.shadowW || 30) * sc, 6 * sc, 0, 0, Math.PI * 2);
-    c.fill();
+    if (!e.noShadow) {
+      c.globalAlpha = 0.5 * (e.alpha === undefined ? 1 : e.alpha);
+      c.fillStyle = '#000';
+      c.beginPath();
+      c.ellipse(e.x + (e.ox || 0), e.y + 2 * S.u, (e.shadowW || 30) * sc, 6 * sc, 0, 0, Math.PI * 2);
+      c.fill();
+    }
     c.globalAlpha = e.alpha === undefined ? 1 : e.alpha;
     c.save();
     c.translate(x, y);

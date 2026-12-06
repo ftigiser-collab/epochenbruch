@@ -64,6 +64,12 @@ const FIG = { _flash: 0 };
     c.globalAlpha = pa;
   }
 
+  function emit(c, lx, ly, o) {
+    const m = c.getTransform(), d = FX.S.DPR;
+    FX.spawn(Object.assign({ x: (m.a * lx + m.c * ly + m.e) / d, y: (m.b * lx + m.d * ly + m.f) / d }, o));
+  }
+  FIG._h = { fc, poly, circ, ell, rrect, line, glowDot, emit };
+
   /* ---------------- Ritter (Vorhut · Fantasy) ---------------- */
   function sword(c, e) {
     c.save();

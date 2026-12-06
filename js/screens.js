@@ -21,17 +21,17 @@ function showTitle() {
       <div class="tagline">Ein Deck. Fünf Zeitalter. Kein Zurück.</div>
       <div class="epoch-strip">${EPOCHS.map(e => `<span style="--c:${e.color}">${e.name}</span>`).join('')}</div>
       <div class="title-btns">
-        ${saveData ? `<button class="btn big" id="t-cont">Fortsetzen <small>Etage ${saveData.floor}</small></button>` : ''}
+        ${saveData ? `<button class="btn big" id="t-cont">Fortsetzen <small>Akt ${saveData.act || 1} · ${EP(saveData.ep || 'fantasy').name} · Etage ${saveData.floor}</small></button>` : ''}
         <button class="btn big ${saveData ? 'ghost' : ''}" id="t-new">Neuer Run</button>
       </div>
-      <div class="ver">Stufe 1 · Akt 1 Fantasy · Klasse Vorhut</div>
+      <div class="ver">Stufe 2 · Vorhut · Akte 1–5</div>
     </div>`, 'title');
   $('#t-new').onclick = () => {
     if (saveData) {
       modal('<h2>Neuer Run?</h2><p>Der gespeicherte Run geht verloren.</p>', [{ label: 'Abbrechen', value: false, cls: 'ghost' }, { label: 'Neu starten', value: true }]).then(ok => { if (ok) { clearSave(); showClassSelect(); } });
     } else showClassSelect();
   };
-  if (saveData) $('#t-cont').onclick = () => { G.run = saveData; showMap(); };
+  if (saveData) $('#t-cont').onclick = () => { G.run = migrate(saveData); showMap(); };
 }
 
 /* ---------- Klassenwahl ---------- */
@@ -60,8 +60,8 @@ function showClassSelect() {
       if (!c.playable) { toast(`${c.name}: ${c.blurb} (Stufe 2)`, 2200); return; }
       modal(`<div class="cls-detail" style="--c:${c.color}"><div class="cls-sigil big">${clsGlyph(el.dataset.id)}</div><h2>${c.name} · ${c.forms[0]}</h2><p>${c.blurb}</p>
         <div class="kv"><span>Leben</span><b>${c.hp}</b></div>
-        <div class="kv"><span>Spezial</span><b>${c.special.name}</b><small>${c.special.desc}</small></div>
-        <div class="kv"><span>Finisher</span><b>${c.finisher.name}</b><small>${c.finisher.desc}</small></div></div>`,
+        <div class="kv"><span>Spezial</span><b>${EPOCHS.map(e => e.special.name).join(' › ')}</b><small>${c.special.desc}</small></div>
+        <div class="kv"><span>Finisher</span><b>${EPOCHS.map(e => e.finisher.name).join(' › ')}</b><small>${c.finisher.desc} – in jeder Epoche anders inszeniert</small></div></div>`,
         [{ label: 'Zurück', value: false, cls: 'ghost' }, { label: 'Aufbrechen', value: true }]).then(ok => { if (ok) newRun(el.dataset.id); });
     };
   });
@@ -80,12 +80,73 @@ function clsGlyph(id) {
 function newRun(cls) {
   const c = CLASSES[cls];
   G.run = {
-    cls, hp: c.hp, maxHp: c.hp, gold: 99, act: 1, floor: 0,
+    cls, hp: c.hp, maxHp: c.hp, gold: 99, act: 1, ep: 'fantasy', floor: 0,
     deck: STARTER_DECK.map(id => ({ id, up: false, uid: uid() })),
-    relics: [], map: genMap(), pos: null, path: [],
+    relics: [], gear: { weapon: null, armor: null }, splinters: 0, totalSplinters: 0,
+    map: genMap(), pos: null, path: [],
   };
   save();
   showMap(true);
+}
+
+function migrate(r) {
+  r.ep = r.ep || 'fantasy';
+  r.act = r.act || 1;
+  r.gear = r.gear || { weapon: null, armor: null };
+  r.splinters = r.splinters || 0;
+  r.totalSplinters = r.totalSplinters || 0;
+  return r;
+}
+
+/* Spielfigur als Vorschau (Ausrüstung sichtbar) */
+function showHero(x, y, s = 1.2) {
+  const ep = EP(curEp());
+  const ent = { fig: ep.fig, x, y, s, face: 1, z: 3, sword: 0.35, ox: 0, oy: 0, gearW: gearVis('weapon'), gearA: gearVis('armor'), spot: true };
+  FX.S.entities = [ent];
+  return ent;
+}
+function heroFx(ent, col = '#ffd27a') {
+  if (!ent) return;
+  const u = FX.S.u;
+  ent.gearW = gearVis('weapon'); ent.gearA = gearVis('armor');
+  ent.flash = 1;
+  FX.ring(ent.x, ent.y - 50 * u * ent.s, { color: col, grow: 300, life: 0.5, lw: 4, r0: 20 });
+  FX.converge(ent.x, ent.y - 50 * u * ent.s, { n: 30, color: col, radius: 1.2, home: 6 });
+  FX.light(ent.x, ent.y - 50 * u * ent.s, { r: 180, color: col, life: 0.6 });
+}
+
+/* Gegenstand anbieten: Ausrüsten oder liegen lassen */
+async function offerItem(id, opts = {}) {
+  const r = G.run, it = ITEMS[id], I = itemInfo(id);
+  const prev = FX.S.entities, prevScene = FX.S.scene;
+  const hero = showHero(FX.S.W / 2, FX.S.H * 0.36, 1.35);
+  const cur = r.gear[it.slot];
+  UI.modal.classList.add('low');
+  UI.screen.classList.add('veiled');
+  const ok = await modal(`
+    <div class="item-offer">
+      <div class="io-icon">${I.icon}</div>
+      <div class="io-slot">${I.slot}</div>
+      <h2>${I.name}</h2>
+      <p>${I.desc}</p>
+      ${cur ? `<div class="io-cur">Ersetzt: ${ITEMS[cur].icon} ${ITEMS[cur].name} – ${GEAR_MECH[ITEMS[cur].mech]}</div>` : ''}
+    </div>`, [{ label: opts.cancel || 'Liegen lassen', value: false, cls: 'ghost' }, { label: opts.ok || 'Ausrüsten', value: true }]);
+  if (ok) {
+    equip(id);
+    heroFx(hero, '#ffd27a');
+    FX.flash(0.25, '255,220,150');
+    renderTop();
+    save();
+    await wait(1100);
+  }
+  UI.modal.classList.remove('low');
+  UI.screen.classList.remove('veiled');
+  FX.S.entities = prev;
+  return ok;
+}
+function rollItem(slot) {
+  const pool = Object.keys(ITEMS).filter(k => ITEMS[k].ep === curEp() && (!slot || ITEMS[k].slot === slot) && !Object.values(G.run.gear).includes(k));
+  return pool.length ? pick(pool) : null;
 }
 
 /* ---------- Wegkarte ---------- */
@@ -160,7 +221,7 @@ function showMap(fresh) {
   FX.hooks.beforeEntities = null;
   FX.S.entities = [];
   FX.S.dimTarget = 0; FX.S.barsTarget = 0;
-  FX.setScene('map');
+  FX.setScene('map', EP(r.ep).scene);
   save();
   renderTop();
   const avail = availableNodes();
@@ -182,7 +243,7 @@ function showMap(fresh) {
     nodes += `<button class="node ${cls}" data-r="${nd.r}" data-i="${nd.i}" style="left:${nd.x * 100}%;top:${yOf(nd.r)}%"><span>${NODE[nd.type].icon}</span></button>`;
   }));
   setScreen(`
-    <div class="map-head"><div class="map-act">Akt 1 · <b>Fantasy</b></div><div class="map-sub">Das Reich der verlöschenden Krone</div></div>
+    <div class="map-head"><div class="map-act">Akt ${r.act} · <b style="color:${EP(r.ep).color}">${EP(r.ep).name}</b></div><div class="map-sub">${EP(r.ep).region}</div></div>
     <div class="map-box"><svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div>
     <div class="map-legend">${Object.values(NODE).map(n => `<span>${n.icon} ${n.name}</span>`).join('')}</div>`, 'map');
   UI.screen.querySelectorAll('.node.avail').forEach(el => {
@@ -217,7 +278,7 @@ async function enterNode(rr, i, el) {
 
 /* ---------- Belohnung ---------- */
 function rollCards(n, eliteBonus = false) {
-  const pool = r => Object.keys(CARDS).filter(id => CARDS[id].rar === r);
+  const pool = r => Object.keys(CARDS).filter(id => CARDS[id].rar === r && (!CARDS[id].eps || CARDS[id].eps.includes(curEp())));
   const out = [];
   let guard = 0;
   while (out.length < n && guard++ < 50) {
@@ -244,22 +305,24 @@ function gainRelic(id) {
 function showReward(kind) {
   const r = G.run;
   FX.S.entities = [];
-  FX.setScene('map');
+  FX.setScene('map', EP(r.ep).scene);
   let gold = kind === 'elite' ? randInt(28, 38) : randInt(12, 20);
   if (hasRelic('goldzahn')) gold = Math.round(gold * 1.5);
   r.gold += gold;
   const relic = kind === 'elite' ? rollRelic() : null;
   if (relic) gainRelic(relic);
   const choices = rollCards(3, kind === 'elite');
+  const dropItem = (kind === 'elite' && Math.random() < 0.75) || (kind !== 'elite' && Math.random() < 0.15) ? rollItem() : null;
   save();
   renderTop();
   setScreen(`
     <div class="reward">
       <h1 class="scr-h glow">Sieg!</h1>
       <div class="loot">
-        <div class="loot-row">🪙 <b>+${gold}</b> Gold</div>
-        ${hasRelic('morgentau') ? '<div class="loot-row">🧪 Phiole des Morgens: <b>+6 LP</b></div>' : ''}
-        ${relic ? `<div class="loot-row relic-get">${RELICS[relic].icon} <b>${RELICS[relic].name}</b><small>${RELICS[relic].desc}</small></div>` : ''}
+        <div class="loot-row">🪙 <b>+${gold}</b> ${EP(r.ep).currency}</div>
+        ${hasRelic('morgentau') ? `<div class="loot-row">${relicInfo('morgentau').icon} ${relicInfo('morgentau').name}: <b>+6 LP</b></div>` : ''}
+        ${relic ? `<div class="loot-row relic-get">${relicInfo(relic).icon} <b>${relicInfo(relic).name}</b><small>${RELICS[relic].desc}</small></div>` : ''}
+        ${dropItem ? `<button class="loot-row item-get" id="loot-item">${ITEMS[dropItem].icon} <b>${ITEMS[dropItem].name}</b><small>${GEAR_MECH[ITEMS[dropItem].mech]} · antippen zum Ansehen</small></button>` : ''}
       </div>
       <h3>Wähle eine Karte</h3>
       <div class="choice-row" id="choices"></div>
@@ -282,13 +345,17 @@ function showReward(kind) {
     row.appendChild(el);
   });
   $('#skip').onclick = () => showMap();
+  if (dropItem) $('#loot-item').onclick = async () => {
+    const ok = await offerItem(dropItem);
+    if (ok) { const b = $('#loot-item'); if (b) { b.classList.add('taken-item'); b.disabled = true; b.querySelector('small').textContent = 'ausgerüstet'; } }
+  };
 }
 
 /* ---------- Rast ---------- */
 function showRest() {
   const r = G.run;
-  FX.setScene('fantasy');
-  FX.S.entities = [{ fig: 'knight', x: FX.S.W * 0.5, y: FX.S.groundY, s: 1.1, face: 1, z: 1, sword: 0.35 }];
+  FX.setScene(EP(r.ep).scene);
+  showHero(FX.S.W * 0.5, FX.S.groundY, 1.1).spot = false;
   const heal = Math.round(r.maxHp * 0.3) + (hasRelic('pilgerstab') ? 10 : 0);
   // Lagerfeuer
   FX.hooks.beforeEntities = (c, S) => {
@@ -305,11 +372,11 @@ function showRest() {
   };
   setScreen(`
     <div class="panel bottom">
-      <h1 class="scr-h">Rast am Feuer</h1>
-      <p class="muted center">Die Glut knistert. Wofür nutzt du die Nacht?</p>
+      <h1 class="scr-h">${{ fantasy: 'Rast am Feuer', steampunk: 'Druckausgleichskammer', modern: 'Feldlager', cyberpunk: 'Ripperdoc-Hinterzimmer', scifi: 'Med-Bucht' }[r.ep]}</h1>
+      <p class="muted center">${{ fantasy: 'Die Glut knistert. Wofür nutzt du die Nacht?', steampunk: 'Ventile zischen, das Bullauge beschlägt.', modern: 'Funkstille. Zeit zum Durchatmen oder zum Schrauben.', cyberpunk: 'Neonlicht flackert über den OP-Stuhl.', scifi: 'Die Nanobots warten auf Befehle.' }[r.ep]}</p>
       <div class="opt-row">
         <button class="opt" id="rest-heal"><span class="o-ic">❤</span><b>Rasten</b><small>Heile ${heal} LP</small></button>
-        <button class="opt" id="rest-smith"><span class="o-ic">⚒</span><b>Schmieden</b><small>Verbessere eine Karte</small></button>
+        <button class="opt" id="rest-smith"><span class="o-ic">⚒</span><b>${{ fantasy: 'Schmieden', steampunk: 'Nachrüsten', modern: 'Modifizieren', cyberpunk: 'Upgraden', scifi: 'Rekalibrieren' }[r.ep]}</b><small>Verbessere eine Karte</small></button>
       </div>
     </div>`, 'rest');
   const leave = () => { FX.hooks.beforeEntities = null; showMap(); };
@@ -327,7 +394,7 @@ function showRest() {
     if (!ci) return;
     ci.up = true;
     save();
-    toast(`${CARDS[ci.id].name}+ geschmiedet`);
+    toast(`${cardName(ci)}+ verbessert`);
     FX.flash(0.25, '255,210,140');
     FX.burst(FX.S.W / 2, FX.S.H * 0.4, { n: 50, speed: 340, color: '#ffb060' });
     setTimeout(leave, 700);
@@ -337,8 +404,9 @@ function showRest() {
 /* ---------- Händler ---------- */
 function showShop() {
   const r = G.run;
-  FX.setScene('map');
+  FX.setScene('map', EP(r.ep).scene);
   const price = rar => ({ common: randInt(45, 55), uncommon: randInt(70, 85), rare: randInt(130, 150) }[rar]);
+  const gearStock = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: randInt(110, 135), sold: false }));
   const stock = [...rollCards(3), ...rollCards(1, true)];
   const items = stock.map(id => ({ id, price: price(CARDS[id].rar), sold: false }));
   const relicIds = [rollRelic(), rollRelic()].filter((v, i, a) => v && a.indexOf(v) === i);
@@ -347,10 +415,11 @@ function showShop() {
   const removePrice = 75;
   const render = () => {
     setScreen(`
-      <h1 class="scr-h">Wandernder Händler</h1>
+      <h1 class="scr-h">${{ fantasy: 'Wandernder Händler', steampunk: 'Automatenladen', modern: 'Schwarzmarkt', cyberpunk: 'Hehler im Hinterhof', scifi: 'Quartiermeister' }[r.ep]}</h1>
       <p class="muted center">„Alles hat seinen Preis – auch die Zeit.“</p>
+      <div class="shop-gear">${gearStock.map((x, k) => `<button class="shop-relic gearbuy ${x.sold ? 'sold' : ''}" data-gk="${k}"><span class="ri">${ITEMS[x.id].icon}</span><b>${ITEMS[x.id].name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}</div>
       <div class="shop-cards" id="shop-cards"></div>
-      <div class="shop-relics">${relics.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-k="${k}"><span class="ri">${RELICS[x.id].icon}</span><b>${RELICS[x.id].name}</b><small>${RELICS[x.id].desc}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}
+      <div class="shop-relics">${relics.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-k="${k}"><span class="ri">${relicInfo(x.id).icon}</span><b>${relicInfo(x.id).name}</b><small>${RELICS[x.id].desc}</small><i class="price ${r.gold < x.price ? 'no' : ''}">🪙 ${x.price}</i></button>`).join('')}
         <button class="shop-relic remove ${removeUsed ? 'sold' : ''}" id="shop-rm"><span class="ri">✂️</span><b>Karte entfernen</b><small>Entferne eine Karte aus deinem Deck.</small><i class="price ${r.gold < removePrice ? 'no' : ''}">🪙 ${removePrice}</i></button>
       </div>
       <button class="btn" id="shop-leave">Weiterziehen</button>`, 'shop');
@@ -371,7 +440,7 @@ function showShop() {
         r.gold -= it.price; it.sold = true;
         r.deck.push({ id: it.id, up: false, uid: uid() });
         save(); renderTop(); render();
-        toast(`${CARDS[it.id].name} gekauft`);
+        toast(`${cardName(it)} gekauft`);
       };
       wrap.appendChild(box);
     });
@@ -383,7 +452,16 @@ function showShop() {
         r.gold -= x.price; x.sold = true;
         gainRelic(x.id);
         save(); render();
-        toast(`${RELICS[x.id].name} erworben`);
+        toast(`${relicInfo(x.id).name} erworben`);
+      };
+    });
+    UI.screen.querySelectorAll('.gearbuy').forEach(b => {
+      b.onclick = async () => {
+        const x = gearStock[+b.dataset.gk];
+        if (x.sold) return;
+        if (r.gold < x.price) { toast('Zu wenig ' + EP(r.ep).currency); return; }
+        const ok = await offerItem(x.id, { ok: `Kaufen (${x.price})`, cancel: 'Zurück' });
+        if (ok) { r.gold -= x.price; x.sold = true; save(); renderTop(); render(); }
       };
     });
     $('#shop-rm').onclick = async () => {
@@ -394,7 +472,7 @@ function showShop() {
       r.deck = r.deck.filter(c => c !== ci);
       r.gold -= removePrice; removeUsed = true;
       save(); renderTop(); render();
-      toast(`${CARDS[ci.id].name} entfernt`);
+      toast(`${cardName(ci)} entfernt`);
     };
     $('#shop-leave').onclick = () => showMap();
   };
@@ -402,58 +480,75 @@ function showShop() {
 }
 
 /* ---------- Ereignisse ---------- */
+/* Ereignisse: gleiche Mechanik, Text je Epoche */
+const EVENT_TEXT = {
+  shrine: {
+    fantasy: ['Schrein des Morgens', '⛩', 'Zwischen moosigen Steinen glimmt ein uralter Schrein. Eine Stimme verlangt ein Opfer.'],
+    steampunk: ['Die Tiefseekapelle', '⛪', 'Hinter beschlagenem Glas flackert eine Votivkerze. Auf dem Altar ein Opferstock mit Spritzenablage.'],
+    modern: ['Verlassenes Lazarett', '⛺', 'Ein Zelt mit rotem Kreuz. Medikamente, Blutkonserven – und ein Feldkoffer mit Schloss.'],
+    cyberpunk: ['Schwarzklinik', '🏥', 'Ein Chipdoc bietet ein Implantat an. Bezahlt wird in Blut, nicht in Eddies.'],
+    scifi: ['Xeno-Artefakt', '🗿', 'Ein schwebender Monolith summt. Er scheint Lebensenergie gegen Technologie zu tauschen.'],
+  },
+  smith: {
+    fantasy: ['Wandernder Schmied', '⚒', 'Ein Zwerg mit rußigem Bart bietet seine Dienste an. „Zwei Klingen schärfe ich dir – für ehrliches Gold.“'],
+    steampunk: ['Mechaniker im Schott', '🔧', 'Ein Mann mit Lupenbrille und Ölkanne grinst. „Zwei Teile tune ich dir. Gegen Bares.“'],
+    modern: ['Waffenmeister', '🔫', '„Gib mir zwei deiner Spielzeuge und eine Stunde. Kostet natürlich.“'],
+    cyberpunk: ['Techie-Werkstatt', '💻', 'Eine Techie mit Neuroport lädt gegen Gebühr Firmware-Upgrades auf zwei deiner Module.'],
+    scifi: ['Fabrikator-Einheit', '🏭', 'Ein Fabrikator bietet Rekalibrierung an. Energiekosten: erheblich.'],
+  },
+  well: {
+    fantasy: ['Verfluchter Brunnen', '🕳', 'Aus einem schwarzen Brunnen steigt ein Flüstern. Das Wasser schimmert silbern.'],
+    steampunk: ['Leckende Leitung', '💧', 'Aus einer geborstenen Leitung sprudelt leuchtende Flüssigkeit. Man sagt, sie stärkt den Körper.'],
+    modern: ['Verdächtiger Container', '📦', 'Ein Frachtcontainer mit Gefahrenhinweis. Drinnen: Stimulanzien und ein Münzautomat.'],
+    cyberpunk: ['Datenbrunnen', '📡', 'Ein offener Datenknoten. Wer sich einklinkt, wird stärker – oder verliert ein paar Neuronen.'],
+    scifi: ['Bio-Tank', '🧪', 'Ein Regenerationstank mit fremdartiger Nährlösung. Das Display zeigt nur Warnsymbole.'],
+  },
+  armory: {
+    fantasy: ['Gefallener Ritter', '🗡', 'Am Wegrand liegt ein Ritter in zerbrochener Rüstung. Seine Ausrüstung liegt noch neben ihm.'],
+    steampunk: ['Versunkenes Depot', '⚓', 'Ein geflutetes Lager. Zwischen Tang und Rost glänzt brauchbare Ausrüstung.'],
+    modern: ['Abgeschossener Konvoi', '🚚', 'Ein ausgebrannter Truppentransporter. Die Waffenkiste hinten ist noch verschlossen.'],
+    cyberpunk: ['Gecrashter Lieferdrohnenkorb', '🛸', 'Eine Konzern-Lieferung liegt auf dem Asphalt. Gehört jetzt dem, der sie findet.'],
+    scifi: ['Notfallspind', '🚨', 'Ein Spind mit Notentriegelung. Das Schloss blinkt rot.'],
+  },
+};
 const EVENTS = [
-  {
-    title: 'Schrein des Morgens', icon: '⛩',
-    text: 'Zwischen moosigen Steinen glimmt ein uralter Schrein. Eine Stimme verlangt ein Opfer.',
-    opts: r => [
-      { label: 'Blut opfern', sub: '−8 LP · zufälliges Relikt', ok: r.hp > 8, run() { r.hp -= 8; const id = rollRelic(); gainRelic(id); return id ? `Du erhältst ${RELICS[id].icon} ${RELICS[id].name}.` : 'Der Schrein schweigt.'; } },
-      { label: 'Beten', sub: 'Heile 14 LP', run() { r.hp = Math.min(r.maxHp, r.hp + 14); return 'Wärme durchströmt dich.'; } },
-      { label: 'Weitergehen', sub: '', run() { return 'Du lässt den Schrein hinter dir.'; } },
-    ],
-  },
-  {
-    title: 'Wandernder Schmied', icon: '⚒',
-    text: 'Ein Zwerg mit rußigem Bart bietet seine Dienste an. „Zwei Klingen schärfe ich dir – für ehrliches Gold.“',
-    opts: r => [
-      { label: 'Bezahlen', sub: '−35 Gold · verbessere 2 zufällige Karten', ok: r.gold >= 35, run() {
-        r.gold -= 35;
-        const list = shuffle(r.deck.filter(c => !c.up)).slice(0, 2);
-        list.forEach(c => { c.up = true; });
-        return list.length ? `Verbessert: ${list.map(c => CARDS[c.id].name + '+').join(', ')}.` : 'Es gab nichts mehr zu verbessern.';
-      } },
-      { label: 'Ablehnen', sub: '', run() { return '„Dann eben nicht“, brummt er.'; } },
-    ],
-  },
-  {
-    title: 'Verfluchter Brunnen', icon: '🕳',
-    text: 'Aus einem schwarzen Brunnen steigt ein Flüstern. Das Wasser schimmert silbern.',
-    opts: r => [
-      { label: 'Trinken', sub: '+6 Max-LP · −10 LP', ok: r.hp > 10, run() { r.maxHp += 6; r.hp = Math.max(1, r.hp - 10); return 'Es brennt, dann wirst du zäher.'; } },
-      { label: 'Münze werfen', sub: '−15 Gold · zufällige ungewöhnliche Karte', ok: r.gold >= 15, run() {
-        r.gold -= 15;
-        const id = pick(Object.keys(CARDS).filter(k => CARDS[k].rar === 'uncommon'));
-        r.deck.push({ id, up: false, uid: uid() });
-        return `Eine Karte steigt aus dem Wasser: ${CARDS[id].name}.`;
-      } },
-      { label: 'Weitergehen', sub: '', run() { return 'Das Flüstern verstummt.'; } },
-    ],
-  },
-  {
-    title: 'Gefallener Ritter', icon: '🗡',
-    text: 'Am Wegrand liegt ein Ritter in zerbrochener Rüstung. Seine Hand umklammert noch das Schwert.',
-    opts: r => [
-      { label: 'Schwert nehmen', sub: '−6 LP · Karte „Richtspruch“', ok: r.hp > 6, run() { r.hp -= 6; r.deck.push({ id: 'richtspruch', up: false, uid: uid() }); return 'Das Schwert ist schwer – und gerecht.'; } },
-      { label: 'Begraben', sub: 'Heile 8 LP · +20 Gold aus seinem Beutel', run() { r.hp = Math.min(r.maxHp, r.hp + 8); r.gold += 20; return 'Du gibst ihm seine Ruhe.'; } },
-    ],
-  },
+  { key: 'shrine', opts: r => [
+    { label: 'Opfer bringen', sub: '−8 LP · zufälliges Relikt', ok: r.hp > 8, run() { r.hp -= 8; const id = rollRelic(); gainRelic(id); return id ? `Du erhältst ${relicInfo(id).icon} ${relicInfo(id).name}.` : 'Nichts geschieht.'; } },
+    { label: 'Erholen', sub: 'Heile 14 LP', run() { r.hp = Math.min(r.maxHp, r.hp + 14); return 'Du kommst wieder zu Kräften.'; } },
+    { label: 'Weitergehen', sub: '', run() { return 'Du lässt es hinter dir.'; } },
+  ] },
+  { key: 'smith', opts: r => [
+    { label: 'Bezahlen', sub: '−35 · verbessere 2 zufällige Karten', ok: r.gold >= 35, run() {
+      r.gold -= 35;
+      const list = shuffle(r.deck.filter(c => !c.up)).slice(0, 2);
+      list.forEach(c => { c.up = true; });
+      return list.length ? `Verbessert: ${list.map(c => cardName(c) + '+').join(', ')}.` : 'Es gab nichts mehr zu verbessern.';
+    } },
+    { label: 'Ablehnen', sub: '', run() { return 'Kein Geschäft heute.'; } },
+  ] },
+  { key: 'well', opts: r => [
+    { label: 'Riskieren', sub: '+6 Max-LP · −10 LP', ok: r.hp > 10, run() { r.maxHp += 6; r.hp = Math.max(1, r.hp - 10); return 'Es brennt, dann wirst du zäher.'; } },
+    { label: 'Münze einwerfen', sub: '−15 · zufällige ungewöhnliche Karte', ok: r.gold >= 15, run() {
+      r.gold -= 15;
+      const id = pick(Object.keys(CARDS).filter(k => CARDS[k].rar === 'uncommon' && (!CARDS[k].eps || CARDS[k].eps.includes(curEp()))));
+      r.deck.push({ id, up: false, uid: uid() });
+      return `Du erhältst: ${cardName({ id })}.`;
+    } },
+    { label: 'Weitergehen', sub: '', run() { return 'Besser nicht.'; } },
+  ] },
+  { key: 'armory', opts: r => [
+    { label: 'Durchsuchen', sub: '−5 LP · zufälliger Gegenstand', ok: r.hp > 5, item: true, run() { r.hp -= 5; return null; } },
+    { label: 'Heilmittel nehmen', sub: 'Heile 8 LP · +20', run() { r.hp = Math.min(r.maxHp, r.hp + 8); r.gold += 20; return 'Du nimmst, was du brauchst.'; } },
+  ] },
 ];
 
 function showEvent() {
   const r = G.run;
-  FX.setScene('map');
-  const ev = pick(EVENTS);
-  const opts = ev.opts(r);
+  FX.setScene('map', EP(r.ep).scene);
+  const evd = pick(EVENTS);
+  const [title, icon, text] = EVENT_TEXT[evd.key][r.ep];
+  const ev = { title, icon, text };
+  const opts = evd.opts(r);
   setScreen(`
     <div class="panel ev-panel">
       <div class="ev-icon">${ev.icon}</div>
@@ -462,10 +557,15 @@ function showEvent() {
       <div class="ev-opts">${opts.map((o, k) => `<button class="opt wide ${o.ok === false ? 'off' : ''}" data-k="${k}"><b>${o.label}</b>${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')}</div>
     </div>`, 'event-scr');
   UI.screen.querySelectorAll('.ev-opts .opt').forEach(b => {
-    b.onclick = () => {
+    b.onclick = async () => {
       const o = opts[+b.dataset.k];
       if (o.ok === false) { toast('Nicht möglich'); return; }
-      const res = o.run();
+      let res = o.run();
+      if (o.item) {
+        const id = rollItem();
+        if (id) { const ok = await offerItem(id); res = ok ? `Du rüstest ${ITEMS[id].icon} ${ITEMS[id].name} aus.` : `Du lässt ${ITEMS[id].name} liegen.`; }
+        else res = 'Nichts Brauchbares mehr da.';
+      }
       save(); renderTop();
       FX.burst(FX.S.W / 2, FX.S.H * 0.45, { n: 30, speed: 220, color: '#ffd27a', type: 'glow', grav: 0 });
       setScreen(`<div class="panel ev-panel"><div class="ev-icon">${ev.icon}</div><h1 class="scr-h">${ev.title}</h1><p class="ev-text">${res}</p><button class="btn" id="ev-go">Weiter</button></div>`, 'event-scr');
@@ -475,7 +575,7 @@ function showEvent() {
 }
 
 /* ---------- Niederlage ---------- */
-function showDefeat(floor) {
+function showDefeat(floor, ep = 'fantasy') {
   FX.S.entities = [];
   FX.setScene('title');
   G.run = null;
@@ -483,7 +583,7 @@ function showDefeat(floor) {
   setScreen(`
     <div class="panel center-panel">
       <h1 class="scr-h red">Gefallen</h1>
-      <p class="muted center">Akt 1 · Etage ${floor}<br>Die Krone verlischt – diesmal.</p>
+      <p class="muted center">Akt ${EP_INDEX(ep) + 1} · ${EP(ep).name} · Etage ${floor}<br>Die Epoche hat dich verschlungen – diesmal.</p>
       <button class="btn big" id="d-new">Neuer Run</button>
       <button class="btn ghost" id="d-title">Zum Titel</button>
     </div>`, 'defeat');
@@ -510,7 +610,7 @@ async function showEpochenbruch() {
     const cols = ['#d9a441', '#ff7a3c', '#a6c46a', '#ff3fb4', '#46b8ff'];
     FX.spawn({ x: S.W / 2, y: FX.rnd(0, S.H), vx: FX.rnd(-600, 600) * u, vy: FX.rnd(-80, 80) * u, life: FX.rnd(0.8, 2), size: FX.rnd(2, 4) * u, color: cols[i % 5], type: i % 2 ? 'spark' : 'glow', drag: 1.5 });
   }
-  setScreen(`<div class="rift-intro"><div class="ri-small">Akt 1 abgeschlossen</div><div class="logo small" data-t="EPOCHENBRUCH">EPOCHENBRUCH</div><div class="ri-small">Die Zeit zerreißt. Was du trägst, zerfällt zu Splittern.</div></div>`, 'rift');
+  setScreen(`<div class="rift-intro"><div class="ri-small">Akt ${r.act} · ${EP(r.ep).name} abgeschlossen</div><div class="logo small" data-t="EPOCHENBRUCH">EPOCHENBRUCH</div><div class="ri-small">Die Zeit zerreißt. Was du trägst, zerfällt zu Splittern.</div></div>`, 'rift');
   await wait(2600);
 
   // Phase 1: Erbstück wählen
@@ -541,7 +641,7 @@ async function showEpochenbruch() {
   // Phase 2: Einschmelzen
   $('#eb-ok').remove();
   UI.screen.querySelector('.eb h1').textContent = 'Einschmelzen';
-  UI.screen.querySelector('.eb p').innerHTML = `Erbstück: <b>${CARDS[chosen.id].name}${chosen.up ? '+' : ''}</b>`;
+  UI.screen.querySelector('.eb p').innerHTML = `Erbstück: <b>${cardName(chosen)}${chosen.up ? '+' : ''}</b>`;
   const counter = document.createElement('div');
   counter.className = 'splinter-counter';
   counter.innerHTML = '<span class="sc-ic">◆</span> <b id="sc-val">0</b> <small>Zeitsplitter</small>';
@@ -583,41 +683,179 @@ async function showEpochenbruch() {
   for (const id of r.relics) {
     const fake = document.createElement('div');
     fake.className = 'relic-melt';
-    fake.textContent = RELICS[id].icon;
+    fake.textContent = relicInfo(id).icon;
     UI.screen.querySelector('.eb').appendChild(fake);
     await melt(fake, SPLINTER.relic, '#ff9af0');
     bump(SPLINTER.relic);
     fake.remove();
   }
+  for (const sl of ['weapon', 'armor']) {
+    const id = r.gear[sl];
+    if (!id) continue;
+    const fake = document.createElement('div');
+    fake.className = 'relic-melt';
+    fake.textContent = ITEMS[id].icon;
+    UI.screen.querySelector('.eb').appendChild(fake);
+    await melt(fake, SPLINTER.item, '#ffcf6a');
+    bump(SPLINTER.item);
+    fake.remove();
+  }
   const goldVal = Math.floor(r.gold / SPLINTER.goldPer);
-  if (goldVal > 0) { toast(`${r.gold} Gold → ${goldVal} Zeitsplitter`); bump(goldVal); }
+  if (goldVal > 0) { toast(`${r.gold} ${EP(r.ep).currency} → ${goldVal} Zeitsplitter`); bump(goldVal); }
   await wait(900);
+  r.splinters += total;
+  r.totalSplinters += total;
+  r.heirloom = { id: chosen.id, up: chosen.up };
+  if (r.act < 5) { await showTauschhaus(total); return; }
+  showFinale();
+  return;
 
-  // Phase 3: Zusammenfassung
+}
+
+/* ---------- Tauschhaus: Splitter gegen die neue Epoche ---------- */
+async function showTauschhaus(gained) {
+  const r = G.run;
+  const oldEp = r.ep;
+  const next = EPOCHS[EP_INDEX(r.ep) + 1];
+  const c = CLASSES[r.cls];
+  // Verwandlung
+  r.act += 1;
+  r.ep = next.id;
+  r.floor = 0; r.pos = null; r.path = [];
+  r.map = genMap();
+  r.relics = [];
+  r.gear = { weapon: null, armor: null };
+  r.gold = 99;
+  r.maxHp = c.hp + 10 * (r.act - 1);
+  r.hp = r.maxHp;
+  r.deck = STARTER_DECK.map(id => ({ id, up: false, uid: uid() }));
+  if (r.heirloom) r.deck.push({ id: r.heirloom.id, up: r.heirloom.up, uid: uid(), heir: true });
+  save();
+  FX.setScene(next.scene);
+  const S = FX.S, u = S.u;
+  const hero = { fig: EP(oldEp).fig, x: S.W / 2, y: S.groundY - 10 * u, s: 1.3, face: 1, z: 3, sword: 0.35, ox: 0, oy: 0, spot: true };
+  FX.S.entities = [hero];
+  setScreen(`<div class="rift-intro"><div class="ri-small">Akt ${r.act}</div><div class="logo small" data-t="${next.name.toUpperCase()}" style="color:${next.color}">${next.name.toUpperCase()}</div><div class="ri-small">${next.region}</div></div>`, 'rift');
+  await wait(900);
+  // Verwandlungs-Effekt
+  FX.S.dimTarget = 0.5;
+  FX.converge(hero.x, hero.y - 60 * u, { n: 60, color: next.color, radius: 2, home: 4, life: 1 });
+  FX.halo({ x: hero.x, y: hero.y - 60 * u, r: 200, n: 16, color: next.color, life: 1.8, spin: 1.2 });
+  await wait(900);
+  FX.flash(1, '255,255,255');
+  FX.shake(0.6);
+  hero.fig = next.fig;
+  FX.ring(hero.x, hero.y - 60 * u, { color: next.color, grow: 800, life: 0.7, lw: 8 });
+  FX.burst(hero.x, hero.y - 60 * u, { n: 60, speed: 400, color: next.color, type: 'glow', grav: 0 });
+  FX.S.dimTarget = 0;
+  toast(`${EP(oldEp).form} → ${next.form}`, 2000);
+  await wait(1400);
+  renderTop();
+
+  // Angebot
+  const pool = (rar) => Object.keys(CARDS).filter(id => CARDS[id].rar === rar && (!CARDS[id].eps || CARDS[id].eps.includes(next.id)));
+  const uniq = Object.keys(CARDS).filter(id => CARDS[id].eps && CARDS[id].eps.includes(next.id));
+  const pickN = (arr, n) => shuffle(arr).slice(0, n);
+  const offers = [
+    ...pickN(pool('common'), 3).map(id => ({ id, up: false })),
+    ...pickN(pool('uncommon'), 2).map(id => ({ id, up: Math.random() < 0.3 })),
+    ...pickN(pool('rare'), 1).map(id => ({ id, up: false })),
+    ...pickN(uniq.filter(id => CARDS[id].rar !== 'rare'), 1).map(id => ({ id, up: true })),
+  ].filter((o, i, a) => a.findIndex(x => x.id === o.id) === i).map(o => ({ ...o, price: TRADE[CARDS[o.id].rar] + (o.up ? TRADE.upgraded : 0), sold: false }));
+  const relicOffers = shuffle(Object.keys(RELICS)).slice(0, 3).map(id => ({ id, price: TRADE.relic, sold: false }));
+  const gearOffers = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: TRADE.item, sold: false }));
+  const render = () => {
+    setScreen(`
+      <div class="trade">
+        <h1 class="scr-h glow">Tauschhaus</h1>
+        <p class="muted center">Akt ${r.act} · ${next.name} – du bist jetzt <b style="color:${next.color}">${next.form}</b>. Tausche Zeitsplitter gegen Karten, Dauerboni und Ausrüstung.</p>
+        <div class="splinter-counter big">◆ <b>${r.splinters}</b> <small>Zeitsplitter${gained ? ` (+${gained})` : ''}</small></div>
+        <div class="trade-deck"><span>Startdeck ${next.name}</span> ${r.deck.length} Karten${r.heirloom ? ` · Erbstück: <b>${cardName(r.heirloom)}${r.heirloom.up ? '+' : ''}</b>` : ''} <button class="mini-btn" id="tr-deck">ansehen</button></div>
+        <h3>Karten</h3>
+        <div class="shop-cards" id="tr-cards"></div>
+        <h3>Ausrüstung</h3>
+        <div class="shop-relics">${gearOffers.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-g="${k}"><span class="ri">${ITEMS[x.id].icon}</span><b>${ITEMS[x.id].name}</b><small>${ITEMS[x.id].slot === 'weapon' ? 'Waffe' : 'Rüstung'} · ${GEAR_MECH[ITEMS[x.id].mech]}</small><i class="price ${r.splinters < x.price ? 'no' : ''}">◆ ${x.price}</i></button>`).join('')}</div>
+        <h3>Dauerboni</h3>
+        <div class="shop-relics">${relicOffers.map((x, k) => `<button class="shop-relic ${x.sold ? 'sold' : ''}" data-r="${k}"><span class="ri">${relicInfo(x.id).icon}</span><b>${relicInfo(x.id).name}</b><small>${RELICS[x.id].desc}</small><i class="price ${r.splinters < x.price ? 'no' : ''}">◆ ${x.price}</i></button>`).join('')}</div>
+        <button class="btn big" id="tr-go">Aufbruch in Akt ${r.act}</button>
+        <p class="muted center small">Nicht ausgegebene Splitter bleiben für das nächste Tauschhaus erhalten.</p>
+      </div>`, 'trade-scr');
+    const wrap = $('#tr-cards');
+    offers.forEach(o => {
+      const box = document.createElement('div');
+      box.className = 'shop-item' + (o.sold ? ' sold' : '');
+      const el = cardEl({ id: o.id, up: o.up });
+      el.classList.add('mini');
+      box.appendChild(el);
+      const pr = document.createElement('div');
+      pr.className = 'price' + (r.splinters < o.price ? ' no' : '');
+      pr.textContent = '◆ ' + o.price;
+      box.appendChild(pr);
+      box.onclick = () => {
+        if (o.sold) return;
+        if (r.splinters < o.price) { toast('Zu wenig Zeitsplitter'); return; }
+        r.splinters -= o.price; o.sold = true;
+        r.deck.push({ id: o.id, up: o.up, uid: uid() });
+        const b = box.getBoundingClientRect();
+        FX.burst(b.left + b.width / 2, b.top + b.height / 2, { n: 30, speed: 240, color: next.color, type: 'glow', grav: 0 });
+        save(); render();
+      };
+      wrap.appendChild(box);
+    });
+    UI.screen.querySelectorAll('[data-g]').forEach(b => {
+      b.onclick = async () => {
+        const x = gearOffers[+b.dataset.g];
+        if (x.sold) return;
+        if (r.splinters < x.price) { toast('Zu wenig Zeitsplitter'); return; }
+        const ok = await offerItem(x.id, { ok: `Tauschen (◆ ${x.price})`, cancel: 'Zurück' });
+        if (ok) { r.splinters -= x.price; x.sold = true; save(); render(); }
+      };
+    });
+    UI.screen.querySelectorAll('[data-r]').forEach(b => {
+      b.onclick = () => {
+        const x = relicOffers[+b.dataset.r];
+        if (x.sold) return;
+        if (r.splinters < x.price) { toast('Zu wenig Zeitsplitter'); return; }
+        r.splinters -= x.price; x.sold = true;
+        gainRelic(x.id);
+        save(); render();
+        toast(`${relicInfo(x.id).name} erworben`);
+      };
+    });
+    $('#tr-deck').onclick = () => pickCardModal(`Dein Deck (${r.deck.length})`, r.deck, { pickable: false, cancel: 'Schließen' });
+    $('#tr-go').onclick = () => { FX.S.entities = []; showMap(true); };
+  };
+  render();
+}
+
+/* ---------- Finale nach Akt 5 ---------- */
+function showFinale() {
+  const r = G.run;
   const c = CLASSES[r.cls];
   const best = JSON.parse(localStorage.getItem('epochenbruch.best') || '0');
-  if (total > best) localStorage.setItem('epochenbruch.best', JSON.stringify(total));
+  const score = r.totalSplinters;
+  if (score > best) localStorage.setItem('epochenbruch.best', JSON.stringify(score));
   clearSave();
-  FX.burst(S.W / 2, S.H * 0.3, { n: 60, speed: 300, color: '#ffffff', type: 'glow', grav: 0 });
+  const S = FX.S;
+  FX.setScene('title');
+  for (let i = 0; i < 5; i++) setTimeout(() => {
+    FX.burst(S.W * (0.2 + Math.random() * 0.6), S.H * (0.2 + Math.random() * 0.3), { n: 50, speed: 340, color: EPOCHS[i].color, type: 'glow', grav: 120 });
+    FX.flash(0.2, '255,255,255');
+  }, i * 400);
   setScreen(`
     <div class="panel center-panel eb-sum">
-      <div class="ri-small">Epoche überstanden</div>
-      <h1 class="scr-h glow">◆ ${total} Zeitsplitter</h1>
-      ${total > best ? '<div class="newbest">Neuer Bestwert!</div>' : `<div class="muted center">Bestwert: ${best}</div>`}
-      <div class="transform">
-        <div class="tf-from"><span>Fantasy</span><b>${c.forms[0]}</b></div>
-        <div class="tf-arrow">⟶</div>
-        <div class="tf-to"><span>Steampunk</span><b>${c.forms[1]}</b></div>
-      </div>
-      <div class="heirloom">Erbstück: <b>${CARDS[chosen.id].name}${chosen.up ? '+' : ''}</b> wird zur Steampunk-Variante</div>
-      <p class="muted center">Akt 2 – das Tauschhaus unter dem Meer, in dem du Splitter gegen neue Karten und Dauerboni tauschst – öffnet in Stufe 2.</p>
-      <button class="btn big" id="eb-new">Neuer Run</button>
-      <button class="btn ghost" id="eb-title">Zum Titel</button>
+      <div class="ri-small">Alle fünf Epochen überstanden</div>
+      <h1 class="scr-h glow">Der Bruch ist geheilt</h1>
+      <div class="finale-forms">${c.forms.map((f, i) => `<span style="--c:${EPOCHS[i].color}">${f}</span>`).join('<i>›</i>')}</div>
+      <div class="splinter-counter big">◆ <b>${score}</b> <small>Zeitsplitter gesamt</small></div>
+      ${score > best ? '<div class="newbest">Neuer Bestwert!</div>' : `<div class="muted center">Bestwert: ${best}</div>`}
+      <button class="btn big" id="f-new">Neuer Run</button>
+      <button class="btn ghost" id="f-title">Zum Titel</button>
     </div>`, 'eb-done');
   G.run = null;
   renderTop();
-  $('#eb-new').onclick = () => showClassSelect();
-  $('#eb-title').onclick = () => showTitle();
+  $('#f-new').onclick = () => showClassSelect();
+  $('#f-title').onclick = () => showTitle();
 }
 
 /* ---------- Start ---------- */

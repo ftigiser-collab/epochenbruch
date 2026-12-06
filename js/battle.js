@@ -10,16 +10,18 @@ const FIN_PER_HPLOSS = 0.7;
 /* ---------- Aufbau ---------- */
 async function startBattle(kind) {
   const r = G.run;
-  const pool = kind === 'boss' ? ENCOUNTERS.boss : kind === 'elite' ? ENCOUNTERS.elite : (r.floor <= 2 ? ENCOUNTERS.easy : ENCOUNTERS.normal);
+  const E = ENCOUNTERS[r.ep] || ENCOUNTERS.fantasy;
+  const pool = kind === 'boss' ? E.boss : kind === 'elite' ? E.elite : (r.floor <= 2 ? E.easy : E.normal);
   const enc = pick(pool);
+  const ep = EP(r.ep);
   clearScreen();
   FX.clear();
   FX.hooks.beforeEntities = null;
-  FX.setScene(kind === 'boss' ? 'crypt' : 'fantasy');
+  FX.setScene(kind === 'boss' ? ep.bossScene : ep.scene);
 
-  const pEnt = { fig: 'knight', x: 0, y: 0, s: 1, face: 1, z: 2, ox: -220, oy: 0, sword: 0.35, swordGlow: 0, shieldGlow: 0, lean: 0, shadowW: 22 };
+  const pEnt = { fig: ep.fig, x: 0, y: 0, s: 1, face: 1, z: 2, ox: -220, oy: 0, sword: 0.35, swordGlow: 0, shieldGlow: 0, lean: 0, shadowW: 22, gearW: gearVis('weapon'), gearA: gearVis('armor') };
   B = {
-    kind, turn: 0, energy: 3, maxEnergy: 3, special: 0, fin: 0, finUsed: false,
+    kind, turn: 0, energy: 3, maxEnergy: 3, special: 0, fin: 0, finUsed: false, cardsThisTurn: 0, turnFirst: true, ep,
     draw: [], hand: [], disc: [], exhaust: [], busy: true, over: false, firstAtk: true,
     selected: null, targeting: null, hover: null,
     player: { hp: r.hp, maxHp: r.maxHp, block: 0, st: {}, ent: pEnt, ghost: r.hp, isPlayer: true },
@@ -39,6 +41,10 @@ async function startBattle(kind) {
   if (hasRelic('ankerkette')) B.player.block = 10;
   if (hasRelic('kriegsbanner')) B.player.st.str = 1;
   if (hasRelic('funkenrune')) B.fin = 30;
+  if (hasGear('a_thorns')) B.player.st.thorns = 3;
+  if (hasGear('a_block')) B.player.block += 10;
+  $('#btn-special .lbl').textContent = ep.special.name;
+  $('#btn-finisher .lbl').textContent = ep.finisher.name;
 
   UI.hand.innerHTML = '';
   UI.battle.classList.remove('hidden', 'cine');
@@ -51,7 +57,7 @@ async function startBattle(kind) {
   const names = [...new Set(B.enemies.map(e => e.def.name))].join(' · ');
   const title = kind === 'boss' ? 'BOSS' : kind === 'elite' ? 'ELITE' : `Etage ${r.floor}`;
   await banner(title, names, kind === 'boss' ? 1500 : 1000, kind);
-  if (kind === 'boss') { FX.shake(0.4); FX.light(B.enemies[0].ent.x, B.enemies[0].ent.y - 80 * FX.S.u, { r: 260, color: '#46ff9e', life: 1.2 }); }
+  if (kind === 'boss') { FX.shake(0.4); FX.light(B.enemies[0].ent.x, B.enemies[0].ent.y - 80 * FX.S.u, { r: 260, color: B.enemies[0].def.color, life: 1.2 }); }
   planIntents();
   await startTurn();
 }
@@ -84,8 +90,12 @@ async function startTurn() {
   if (!B || B.over) return;
   B.turn++;
   const p = B.player;
-  if (!p.st.barricade && B.turn > 1) p.block = 0;
+  if (p.st.retain > 0) p.st.retain--;
+  else if (!p.st.barricade && B.turn > 1) p.block = 0;
   B.energy = B.maxEnergy;
+  if (p.st.energized) { B.energy += p.st.energized; p.st.energized = 0; }
+  B.cardsThisTurn = 0;
+  B.turnFirst = true;
   if (p.st.plated) { p.block += p.st.plated; blockFx(p.st.plated, true); }
   updateBattleUI();
   bannerTurn('Dein Zug');
@@ -363,7 +373,7 @@ function showEnemyTip(e) {
 }
 function showPlayerTip() {
   const p = B.player;
-  showTip(`<div class="tip-h">Vorhut · Paladin <small>${p.hp}/${p.maxHp} LP${p.block ? ' · ' + p.block + ' Block' : ''}</small></div>${statusList(p.st) || '<small>Keine Effekte</small>'}`);
+  showTip(`<div class="tip-h">Vorhut · ${B.ep.form} <small>${p.hp}/${p.maxHp} LP${p.block ? ' · ' + p.block + ' Block' : ''}</small></div>${statusList(p.st) || '<small>Keine Effekte</small>'}`);
 }
 
 /* ---------- Kampf-UI ---------- */
@@ -560,11 +570,31 @@ const pe = () => B.player.ent;
 function hitPoint(e) {
   const u = FX.S.u;
   if (e.isPlayer) return { x: e.ent.x + e.ent.ox + 8 * u, y: e.ent.y + e.ent.oy - 50 * u };
-  return { x: e.ent.x + e.ent.ox - 6 * u, y: e.ent.y + e.ent.oy - e.def.h * u * e.ent.s * 0.55 };
+  return { x: e.ent.x + e.ent.ox - 6 * u, y: e.ent.y + e.ent.oy - e.def.h * u * e.ent.s * (e.def.hy || 0.55) };
 }
 
+function weaponTip(len = 50) {
+  const p = pe(), u = FX.S.u, a = p.sword;
+  return { x: p.x + p.ox + (-6 + Math.sin(a) * len) * u, y: p.y + p.oy + (-58 - Math.cos(a) * len) * u };
+}
+async function gunShot(t, opts, k, pellets = 4) {
+  const p = pe(), u = FX.S.u;
+  if (k === 0) await FX.tween(p, { sword: 1.5, lean: -0.05 }, 110, 'out');
+  const m = weaponTip(48), h = hitPoint(t);
+  const col = opts.holy ? '#ffe7a0' : gearVis('weapon') === 'incendiary' ? '#ff8a3a' : '#ffd27a';
+  FX.light(m.x, m.y, { r: 90, color: '#ffcf6a', life: 0.15 });
+  FX.burst(m.x, m.y, { n: 10, speed: 260, color: '#ffe0a0', angle: 0, spread: 0.5, grav: 0, life: 0.4 });
+  FX.spawn({ x: m.x, y: m.y, life: 0.08, size: 14 * u, color: '#fff2c0', type: 'glow' });
+  FX.smoke(m.x, m.y, { n: 2, color: '#6a6060', alpha: 0.35 });
+  FX.tween(p, { ox: p.ox - 6 * u }, 40).then(() => FX.tween(p, { ox: 0 }, 160));
+  FX.shake(0.08);
+  const shots = [];
+  for (let i = 0; i < pellets; i++) shots.push(projectile(m.x, m.y, h.x + (Math.random() - 0.5) * 16 * u, h.y + (Math.random() - 0.5) * 22 * u, col, 80 + i * 15, 2.2));
+  await Promise.all(shots);
+}
 async function animStrike(t, opts, k) {
   const p = pe(), u = FX.S.u;
+  if (playerStyle() === 'gun') { await gunShot(t, opts, k); return; }
   const dx = (t.ent.x - p.x) - (t.def.w * t.ent.s + 30) * u;
   if (k === 0) {
     FX.tween(p, { sword: -1.6, lean: -0.08 }, 120, 'out');
@@ -574,7 +604,8 @@ async function animStrike(t, opts, k) {
   }
   FX.tween(p, { sword: 2.3, lean: 0.14 }, 90, 'out');
   const h = hitPoint(t);
-  const color = opts.holy ? '#ffe7a0' : opts.fx === 'bash' ? '#bfe0ff' : '#ffffff';
+  const color = opts.holy ? B.ep.fx : opts.fx === 'bash' ? '#bfe0ff' : B.curUp ? '#b8ffcf' : '#ffffff';
+  if (B.curUp) FX.burst(hitPoint(t).x, hitPoint(t).y, { n: 14, speed: 220, color: '#9cffb8', type: 'glow', grav: 0, size: 1.2 });
   if (opts.fx === 'bash') {
     FX.tween(p, { shieldGlow: 1 }, 60);
     FX.ring(h.x, h.y, { color: '#bfe0ff', grow: 380, life: 0.3, lw: 5 });
@@ -597,7 +628,7 @@ function impact(t, dmg, res, opts = {}) {
   const kb = Math.min(26, 8 + dmg * 0.6) * u * (t.isPlayer ? -1 : 1);
   FX.tween(t.ent, { ox: (t.ent.ox || 0) + kb }, 70, 'out').then(() => FX.tween(t.ent, { ox: 0 }, 260, 'out'));
   const heavy = opts.heavy || dmg >= 14;
-  const col = t.isPlayer ? '#ff6a4a' : (opts.holy ? '#ffe7a0' : '#ffd27a');
+  const col = t.isPlayer ? '#ff6a4a' : (opts.holy ? B.ep.fx : (B.curUp ? '#9cffb8' : '#ffd27a'));
   if (res.hpLoss > 0) {
     FX.burst(h.x, h.y, { n: heavy ? 34 : 18, speed: heavy ? 420 : 280, color: col, angle: t.isPlayer ? Math.PI : 0, spread: 1.1, grav: 500 * u });
     FX.burst(h.x, h.y, { n: 8, speed: 120, color: '#ffffff', type: 'glow', grav: 0, size: 1.4, life: 0.6 });
@@ -673,8 +704,10 @@ const api = {
     const times = opts.times || 1;
     for (let k = 0; k < times; k++) {
       if (t.dead || B.over) break;
-      let b = base;
-      if (B.firstAtk && hasRelic('wetzstein')) { b += 8; B.firstAtk = false; FX.text(pe().x, pe().y - 110 * FX.S.u, 'Wetzstein +8', { color: '#ffd27a', size: 14 }); }
+      let b = base + atkBonus();
+      if (B.firstAtk && hasRelic('wetzstein')) { b += 8; B.firstAtk = false; FX.text(pe().x, pe().y - 110 * FX.S.u, `${relicInfo('wetzstein').name} +8`, { color: '#ffd27a', size: 14 }); }
+      if (B.turnFirst && hasGear('w_open')) { b += 6; FX.text(pe().x, pe().y - 124 * FX.S.u, `${gearItem('weapon').name} +6`, { color: '#ffcf6a', size: 13 }); }
+      B.turnFirst = false;
       const dmg = calcDmg(b, B.player, t);
       await animStrike(t, opts, k);
       hitEnemy(t, dmg, opts);
@@ -686,6 +719,22 @@ const api = {
   async hitAll(base, opts = {}) {
     const p = pe(), u = FX.S.u, S = FX.S;
     const times = opts.times || 1;
+    base += atkBonus();
+    if (B.turnFirst && hasGear('w_open')) base += 6;
+    B.turnFirst = false;
+    if (playerStyle() === 'gun') {
+      for (let k = 0; k < times; k++) {
+        if (B.over || !alive().length) break;
+        await Promise.all(alive().map((e, i) => gunShot(e, opts, k + i, 3)));
+        let b = base;
+        if (B.firstAtk && hasRelic('wetzstein')) { b += 8; B.firstAtk = false; }
+        for (const e of alive()) hitEnemy(e, calcDmg(b, B.player, e), opts);
+        await wait(140);
+      }
+      B.firstAtk = false;
+      await animReturn();
+      return;
+    }
     FX.tween(p, { sword: -1.8, lean: -0.1 }, 140, 'out');
     await FX.tween(p, { ox: S.W * 0.12 }, 200, 'in');
     for (let k = 0; k < times; k++) {
@@ -752,6 +801,48 @@ const api = {
     await wait(250);
   },
   async draw(n) { await drawCards(n); },
+  get cardsThisTurn() { return B.cardsThisTurn; },
+  async hitRandom(base, times) {
+    const p = pe(), u = FX.S.u;
+    await FX.tween(p, { sword: 1.4 }, 120, 'out');
+    for (let i = 0; i < times; i++) {
+      const al = alive();
+      if (!al.length || B.over) break;
+      const t = pick(al);
+      const m = weaponTip(46), h = hitPoint(t);
+      FX.burst(m.x, m.y, { n: 6, speed: 200, color: '#ffcf6a', angle: 0, spread: 0.5, grav: 0, life: 0.3 });
+      await projectile(m.x, m.y, h.x, h.y, '#ffcf6a', 110, 3);
+      hitEnemy(t, calcDmg(base + atkBonus(), B.player, t), {});
+      await wait(60);
+    }
+    B.turnFirst = false;
+    await animReturn();
+  },
+  async grenade(base) {
+    const p = pe(), u = FX.S.u, S = FX.S;
+    const al = alive();
+    if (!al.length) return;
+    const cx = al.reduce((s2, e) => s2 + e.ent.x, 0) / al.length;
+    FX.tween(p, { sword: -0.6 }, 140, 'out');
+    await wait(140);
+    // Bogenwurf
+    const o = { k: 0 };
+    const x0 = p.x + 10 * u, y0 = p.y - 80 * u, x1 = cx, y1 = S.groundY - 10 * u;
+    const g = FX.spawn({ x: x0, y: y0, life: 1, size: 5 * u, color: '#c8d090', type: 'glow' });
+    FX.tween(p, { sword: 0.35 }, 300);
+    await new Promise(res => {
+      const iv = setInterval(() => {
+        const k = o.k;
+        g.x = x0 + (x1 - x0) * k; g.y = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 120 * u;
+        FX.spawn({ x: g.x, y: g.y, life: 0.25, size: 2 * u, color: '#a0a080', type: 'glow' });
+      }, 16);
+      FX.tween(o, { k: 1 }, 420, 'lin').then(() => { clearInterval(iv); g.life = 0.01; res(); });
+    });
+    explosion(x1, y1, 1);
+    for (const e of alive()) hitEnemy(e, calcDmg(base + atkBonus(), B.player, e), { heavy: true });
+    B.turnFirst = false;
+    await wait(250);
+  },
   charge(n) {
     const mul = hasRelic('glutkern') ? 1.5 : 1;
     const before = B.special;
@@ -815,13 +906,17 @@ async function playCard(ci, target) {
   }
   layoutHand();
   updateBattleUI();
+  B.curUp = !!ci.up;
+  if (ci.up) upgradePlayFx();
   try {
     await d.play(api, target, cardVals(ci), ci);
   } catch (err) { console.error(err); }
   if (d.type === 'power') { /* bleibt aktiv, Karte verschwindet */ }
   else if (d.ex) B.exhaust.push(ci);
   else B.disc.push(ci);
-  api.charge(SPECIAL_PER_CARD);
+  api.charge(SPECIAL_PER_CARD + (hasGear('w_charge') ? 6 : 0));
+  B.cardsThisTurn++;
+  B.curUp = false;
   B.busy = false;
   updateBattleUI();
   layoutHand();
@@ -849,17 +944,18 @@ async function doSpecial(t) {
   deselect();
   updateBattleUI();
   const p = pe(), u = FX.S.u, S = FX.S;
-  showCine('SCHILDBRECHER');
+  const SC = B.ep.special.color;
+  showCine(B.ep.special.name.toUpperCase());
   UI.cine.classList.add('small');
   FX.S.dimTarget = 0.35;
   // Aufladen
   FX.tween(p, { shieldGlow: 1, lean: -0.15 }, 240);
-  FX.converge(p.x + 17 * u, p.y - 45 * u, { n: 26, color: '#8fd0ff', radius: 1, home: 7, life: 0.5, stagger: 0.2 });
+  FX.converge(p.x + 17 * u, p.y - 45 * u, { n: 26, color: SC, radius: 1, home: 7, life: 0.5, stagger: 0.2 });
   await FX.tween(p, { ox: -22 * u }, 260, 'out');
   // Ansturm mit Spur
   const dx = (t.ent.x - p.x) - (t.def.w * t.ent.s + 26) * u;
   const iv = setInterval(() => {
-    FX.spawn({ x: p.x + p.ox + 10 * u, y: p.y - FX.rnd(10, 80) * u, vx: FX.rnd(-200, -80) * u, vy: 0, life: 0.35, size: FX.rnd(2, 4) * u, color: '#8fd0ff', type: 'spark', drag: 3 });
+    FX.spawn({ x: p.x + p.ox + 10 * u, y: p.y - FX.rnd(10, 80) * u, vx: FX.rnd(-200, -80) * u, vy: 0, life: 0.35, size: FX.rnd(2, 4) * u, color: SC, type: B.ep.id === 'cyberpunk' ? 'square' : 'spark', drag: 3, rot: Math.random() * 3 });
   }, 16);
   await FX.tween(p, { ox: dx, lean: 0.12 }, 150, 'in');
   clearInterval(iv);
@@ -869,19 +965,21 @@ async function doSpecial(t) {
   FX.flash(0.4, '200,230,255');
   FX.shake(0.65);
   FX.ring(h.x, h.y, { color: '#ffffff', grow: 700, life: 0.4, lw: 8 });
-  FX.ring(h.x, h.y, { color: '#8fd0ff', grow: 420, life: 0.55, lw: 5 });
+  FX.ring(h.x, h.y, { color: SC, grow: 420, life: 0.55, lw: 5 });
   FX.shards(h.x, S.groundY - 5 * u, { n: 12, color: '#6a6070' });
-  FX.burst(h.x, h.y, { n: 40, speed: 520, color: '#bfe6ff', angle: 0, spread: 1.3 });
-  FX.light(h.x, h.y, { r: 220, color: '#7fc8ff', life: 0.5 });
-  hitEnemy(t, calcDmg(10, B.player, t), { heavy: true });
+  FX.burst(h.x, h.y, { n: 40, speed: 520, color: SC, angle: 0, spread: 1.3 });
+  FX.light(h.x, h.y, { r: 220, color: SC, life: 0.5 });
+  if (B.ep.id === 'steampunk') FX.smoke(h.x, h.y, { n: 8, color: '#c8d0d0', alpha: 0.4 });
+  hitEnemy(t, calcDmg(Math.round(10 * EP_SCALE[actIdx()]), B.player, t), { heavy: true });
   if (!t.dead) api.status(t, 'vuln', 2);
   await wait(200);
   hideCine();
   FX.S.dimTarget = 0;
   await animReturn();
   FX.tween(p, { shieldGlow: 0 }, 300);
-  B.player.block += 8;
-  await blockFx(8);
+  const sb = Math.round(8 * EP_SCALE[actIdx()]);
+  B.player.block += sb;
+  await blockFx(sb);
   B.busy = false;
   updateBattleUI();
   await checkVictory();
@@ -890,6 +988,7 @@ async function doSpecial(t) {
 /* ---------- Finisher: Urteil des Lichts ---------- */
 async function doFinisher() {
   if (!B || B.busy || B.over) return;
+  if (B.ep.finisher.fn !== 'light' && !B.finUsed && B.fin >= 100) { await runFinisher(B.ep.finisher.fn); return; }
   if (B.finUsed) { toast('Finisher in diesem Kampf schon eingesetzt'); return; }
   if (B.fin < 100) { toast(`Finisher lädt: ${Math.floor(B.fin)} % · durch verursachten Schaden`); return; }
   B.busy = true;
@@ -903,7 +1002,7 @@ async function doFinisher() {
   S.dimTarget = 0.86;
   S.barsTarget = 1;
   FX.slowmo(0.6);
-  showCine('URTEIL DES LICHTS', 'Finisher');
+  showCine(B.ep.finisher.name.toUpperCase(), 'Finisher');
 
   const tip = () => {
     const a = p.sword;
@@ -966,7 +1065,7 @@ async function doFinisher() {
   });
   await wait(160);
   for (const e of al) {
-    hitEnemy(e, calcDmg(40, B.player, e), { heavy: true, holy: true });
+    hitEnemy(e, calcDmg(finisherDmg(), B.player, e), { heavy: true, holy: true });
     await wait(70);
   }
   // Glutregen
@@ -1020,6 +1119,7 @@ async function enemyAct(e) {
 
   if (m.dmg) {
     const hits = m.hits || 1;
+    FX.tween(ent, { atk: 1 }, 160, 'out');
     const tx = p.x + p.ox + 10 * u, ty = p.y - 50 * u;
     if (!e.def.ranged) {
       const dx = (p.x - ent.x) + (e.def.w * ent.s + 34) * u;
@@ -1030,10 +1130,10 @@ async function enemyAct(e) {
     for (let h = 0; h < hits; h++) {
       if (B.over) break;
       if (e.def.ranged) {
-        const col = e.def.fig === 'lich' ? '#46ff9e' : e.def.fig === 'cultist' ? '#b066ff' : '#cfe8ff';
+        const col = e.def.fig === 'lich' ? '#46ff9e' : e.def.fig === 'cultist' ? '#b066ff' : e.def.color || '#cfe8ff';
         if (e.def.fig === 'skeleton') { ent.draw = 1; setTimeout(() => { ent.draw = 0; }, 120); }
         const sx = ent.x - 18 * u * ent.s, sy = top + e.def.h * u * ent.s * 0.35;
-        await projectile(sx, sy, tx, ty, col, hits > 1 ? 200 : 300, e.def.fig === 'lich' ? 9 : 6);
+        await projectile(sx, sy, tx, ty, col, hits > 1 ? 160 : 280, e.def.boss ? 9 : 5);
       } else {
         if (e.def.fig === 'orc') await FX.tween(ent, { weapon: 1.3 }, 90, 'in');
         else if (e.def.fig === 'golem') { await FX.tween(ent, { slam: 1.2 }, 90, 'in'); FX.shards(tx, p.y, { n: 10 }); }
@@ -1046,6 +1146,14 @@ async function enemyAct(e) {
         else await FX.tween(ent, { ox: ent.ox + 14 * u }, 120, 'out');
       }
       await wait(hits > 1 ? 120 : 160);
+    }
+    FX.tween(ent, { atk: 0 }, 300, 'out');
+    if (m.suicide && !e.dead) {
+      explosion(ent.x + ent.ox, ent.y - 50 * u, 0.7);
+      e.hp = 0;
+      killEnemy(e);
+      updateBattleUI();
+      return;
     }
     if (!e.def.ranged) {
       if (e.def.fig === 'orc') FX.tween(ent, { weapon: -0.5 }, 300, 'out');
@@ -1148,13 +1256,38 @@ async function defeat() {
   FX.S.dimTarget = 0;
   UI.hand.innerHTML = '';
   UI.battle.classList.add('hidden');
-  const floor = G.run.floor;
+  const floor = G.run.floor, ep = G.run.ep;
   B = null;
   clearSave();
-  showDefeat(floor);
+  showDefeat(floor, ep);
 }
 
 /* ---------- Buttons ---------- */
 $('#btn-end').addEventListener('click', () => endTurn());
 $('#btn-special').addEventListener('click', () => onSpecialBtn());
 $('#btn-finisher').addEventListener('click', () => doFinisher());
+
+/* ---------- Helfer für neue Effekte ---------- */
+function finisherDmg() { return Math.round(40 * EP_SCALE[actIdx()]); }
+function upgradePlayFx() {
+  const p = pe(), u = FX.S.u;
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2;
+    FX.spawn({ x: p.x + Math.cos(a) * 34 * u, y: p.y - 50 * u + Math.sin(a) * 44 * u, tx: p.x, ty: p.y - 50 * u, home: 6, life: 0.4, size: 2.4 * u, color: i % 2 ? '#9cffb8' : '#ffe7a0', type: 'glow' });
+  }
+  FX.ring(p.x, p.y - 50 * u, { color: '#9cffb8', grow: 180, life: 0.35, lw: 2, r0: 50 });
+}
+function explosion(x, y, scale = 1) {
+  const u = FX.S.u;
+  FX.flash(0.35 * scale, '255,170,80');
+  FX.shake(0.5 * scale);
+  FX.light(x, y, { r: 260 * scale, color: '#ff8a3a', life: 0.6 });
+  FX.ring(x, y, { color: '#ffd27a', grow: 600 * scale, life: 0.45, lw: 8 });
+  for (let i = 0; i < 40 * scale; i++) {
+    const a = Math.random() * Math.PI * 2, v = FX.rnd(60, 300) * u * scale;
+    FX.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60 * u, life: FX.rnd(0.3, 0.8), size: FX.rnd(6, 14) * u * scale, grow: -8 * u, color: i % 3 ? '#ff7a2a' : '#ffd27a', type: 'glow', drag: 3 });
+  }
+  FX.smoke(x, y, { n: 10 * scale, color: '#2a2224', alpha: 0.6 });
+  FX.shards(x, FX.S.groundY, { n: 10 * scale, color: '#4a4040' });
+  FX.burst(x, y, { n: 24 * scale, speed: 520, color: '#ffd27a', grav: 600 * u });
+}
