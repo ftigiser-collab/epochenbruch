@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Epochenbruch">
+<title>Epochenbruch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="ui">
+  <div id="topbar" class="hidden"></div>
+  <div id="screen" class="screen hidden"></div>
+
+  <div id="battle" class="hidden">
+    <div id="turnflag"></div>
+    <div id="actionbar">
+      <div id="energy"><span id="en-val">3</span><small id="en-max">/3</small></div>
+      <button id="btn-special" class="meter"><span class="fill"></span><span class="lbl">Schildbrecher</span><span class="pct">0%</span></button>
+      <button id="btn-finisher" class="meter fin"><span class="fill"></span><span class="lbl">Finisher</span><span class="pct">0%</span></button>
+      <button id="btn-end">Zug<br>beenden</button>
+    </div>
+    <div id="pile-draw" class="pile" title="Nachziehstapel">0</div>
+    <div id="pile-disc" class="pile" title="Ablagestapel">0</div>
+    <div id="hand"></div>
+  </div>
+
+  <div id="tip"></div>
+  <div id="banner" class="banner"></div>
+  <div id="cine" class="cine"></div>
+  <div id="toast"></div>
+  <div id="modal"></div>
+</div>
+<script src="js/fx.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/screens.js"></script>
+</body>
+</html>

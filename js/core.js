@@ -1,0 +1,177 @@
+'use strict';
+/* =========================================================
+   EPOCHENBRUCH – Kern: Zustand, Helfer, UI-Bausteine
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const pick = a => a[(Math.random() * a.length) | 0];
+const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+let _uid = 1;
+const uid = () => 'c' + (Date.now() % 100000) + '_' + (_uid++);
+
+const G = { run: null };
+let B = null; // aktiver Kampf
+
+const UI = {
+  screen: $('#screen'), battle: $('#battle'), hand: $('#hand'), top: $('#topbar'),
+  modal: $('#modal'), banner: $('#banner'), cine: $('#cine'), toast: $('#toast'), tip: $('#tip'),
+};
+
+/* ---------- Speichern ---------- */
+const SAVE_KEY = 'epochenbruch.run.v1';
+function save() {
+  if (!G.run) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.run)); } catch (e) { /* egal */ }
+}
+function loadSave() {
+  try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* egal */ } }
+
+const hasRelic = id => !!(G.run && G.run.relics.includes(id));
+
+/* ---------- Karten-Helfer ---------- */
+function cardVals(ci) {
+  const d = CARDS[ci.id];
+  return ci.up ? Object.assign({}, d.v, d.up) : d.v;
+}
+function cardCost(ci) {
+  const v = cardVals(ci);
+  return v.cost !== undefined ? v.cost : CARDS[ci.id].cost;
+}
+function calcDmg(base, src, tgt) {
+  let d = base + ((src && src.st.str) || 0);
+  if (src && src.st.weak > 0) d *= 0.75;
+  if (tgt && tgt.st.vuln > 0) d *= 1.5;
+  return Math.max(0, Math.floor(d));
+}
+function cardText(ci, battle) {
+  const d = CARDS[ci.id];
+  const v = cardVals(ci);
+  return d.text.replace(/\{(\w+)\}/g, (m, k) => {
+    if (k === 'dmg') {
+      if (battle && B) {
+        const val = calcDmg(v.dmg, B.player, null);
+        const cls = val > v.dmg ? 'buffed' : val < v.dmg ? 'nerfed' : '';
+        return `<b class="${cls}">${val}</b>`;
+      }
+      return `<b>${v.dmg}</b>`;
+    }
+    if (k === 'block') return battle && B ? `<b>${B.player.block}</b>` : 'X';
+    return `<b>${v[k]}</b>`;
+  });
+}
+function cardEl(ci, opts = {}) {
+  const d = CARDS[ci.id];
+  const div = document.createElement('div');
+  div.className = `card t-${d.type} r-${d.rar}${ci.up ? ' up' : ''}`;
+  div.innerHTML = `
+    <div class="c-frame"></div>
+    <div class="c-cost">${cardCost(ci)}</div>
+    <div class="c-name">${d.name}${ci.up ? '+' : ''}</div>
+    <div class="c-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ART[d.art] || ''}</svg></div>
+    <div class="c-type">${TYPE_LABEL[d.type]}${d.ex ? ' · Verbr.' : ''}</div>
+    <div class="c-text"><span>${cardText(ci, opts.battle)}</span></div>`;
+  return div;
+}
+function refreshCardEl(div, ci) {
+  const t = div.querySelector('.c-text');
+  if (t) t.innerHTML = `<span>${cardText(ci, true)}</span>`;
+  const c = div.querySelector('.c-cost');
+  if (c) c.textContent = cardCost(ci);
+}
+
+/* ---------- Overlays ---------- */
+let toastTimer = null;
+function toast(msg, ms = 1600) {
+  UI.toast.textContent = msg;
+  UI.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => UI.toast.classList.remove('show'), ms);
+}
+async function banner(text, sub = '', ms = 1100, cls = '') {
+  UI.banner.className = 'banner ' + cls;
+  UI.banner.innerHTML = `<div class="b-main">${text}</div>${sub ? `<div class="b-sub">${sub}</div>` : ''}`;
+  void UI.banner.offsetWidth;
+  UI.banner.classList.add('show');
+  await wait(ms);
+  UI.banner.classList.remove('show');
+  await wait(250);
+}
+function showCine(text, sub = '') {
+  UI.cine.innerHTML = `<div class="ci-main" data-t="${text}">${text}</div>${sub ? `<div class="ci-sub">${sub}</div>` : ''}`;
+  UI.cine.className = 'cine';
+  void UI.cine.offsetWidth;
+  UI.cine.classList.add('show');
+}
+function hideCine() { UI.cine.classList.remove('show'); UI.cine.classList.add('out'); }
+
+function modal(html, buttons = [], opts = {}) {
+  return new Promise(res => {
+    UI.modal.innerHTML = `<div class="m-box ${opts.wide ? 'wide' : ''}"><div class="m-body">${html}</div><div class="m-btns"></div></div>`;
+    const bw = UI.modal.querySelector('.m-btns');
+    buttons.forEach(b => {
+      const el = document.createElement('button');
+      el.className = 'btn ' + (b.cls || '');
+      el.textContent = b.label;
+      el.onclick = () => { closeModal(); res(b.value); };
+      bw.appendChild(el);
+    });
+    UI.modal.classList.add('show');
+    if (opts.onMount) opts.onMount(UI.modal.querySelector('.m-body'), v => { closeModal(); res(v); });
+  });
+}
+function closeModal() { UI.modal.classList.remove('show'); UI.modal.innerHTML = ''; }
+
+/* Kartenauswahl im Modal (Schmieden, Entfernen, Deck ansehen) */
+function pickCardModal(title, cards, opts = {}) {
+  return new Promise(res => {
+    const html = `<h2>${title}</h2>${opts.sub ? `<p class="muted">${opts.sub}</p>` : ''}<div class="card-grid"></div>`;
+    modal(html, [{ label: opts.cancel || 'Zurück', value: null, cls: 'ghost' }], {
+      wide: true,
+      onMount(body, done) {
+        const grid = body.querySelector('.card-grid');
+        if (!cards.length) grid.innerHTML = '<p class="muted">Keine passenden Karten.</p>';
+        cards.forEach(ci => {
+          const showCi = opts.preview ? Object.assign({}, ci, { up: true }) : ci;
+          const el = cardEl(showCi);
+          el.classList.add('mini');
+          if (opts.pickable !== false) el.onclick = () => done(ci);
+          grid.appendChild(el);
+        });
+      },
+    }).then(res);
+  });
+}
+
+/* ---------- Topbar ---------- */
+function renderTop() {
+  const r = G.run;
+  if (!r) { UI.top.classList.add('hidden'); return; }
+  UI.top.classList.remove('hidden');
+  UI.top.innerHTML = `
+    <div class="tb-stat hp">❤ <b>${r.hp}</b><small>/${r.maxHp}</small></div>
+    <div class="tb-stat gold">🪙 <b>${r.gold}</b></div>
+    <div class="tb-stat floor">Akt 1 · <b>${r.floor}</b>/9</div>
+    <div class="tb-relics">${r.relics.map(id => `<span class="relic" data-r="${id}">${RELICS[id].icon}</span>`).join('')}</div>
+    <button class="tb-deck" id="tb-deck">🂠 ${r.deck.length}</button>`;
+  UI.top.querySelectorAll('.relic').forEach(el => {
+    el.onclick = () => { const R = RELICS[el.dataset.r]; toast(`${R.icon} ${R.name}: ${R.desc}`, 2600); };
+  });
+  $('#tb-deck').onclick = () => {
+    const sorted = r.deck.slice().sort((a, b) => a.id.localeCompare(b.id));
+    pickCardModal(`Dein Deck (${r.deck.length})`, sorted, { pickable: false, cancel: 'Schließen' });
+  };
+}
+
+function setScreen(html, cls = '') {
+  UI.screen.className = 'screen ' + cls;
+  UI.screen.innerHTML = html;
+  UI.screen.scrollTop = 0;
+}
+function clearScreen() { UI.screen.className = 'screen hidden'; UI.screen.innerHTML = ''; }
