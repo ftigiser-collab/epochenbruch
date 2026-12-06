@@ -500,3 +500,24 @@ button { font-family: inherit; color: inherit; }
 .screen.veiled { opacity: .06; pointer-events: none; transition: opacity .25s; }
 .ci-main.long { font-size: clamp(20px, 6.4vw, 40px); letter-spacing: 2px; }
 .cine.small .ci-main.long { font-size: 20px; }
+
+/* ================= Stufe 4: Legendär + Status ================= */
+.card.r-legend > *:not(.c-legglow) { z-index: 2; }
+.c-legglow {
+  position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; z-index: 0 !important;
+  background: conic-gradient(#ff6a6a, #ffd27a, #9cffb8, #8fd8ff, #c890ff, #ff6a6a);
+  animation: upspin 2.4s linear infinite;
+}
+.card.r-legend::after {
+  content: ''; position: absolute; inset: calc(var(--cw) * 0.035); border-radius: calc(var(--cw) * 0.07); z-index: 1;
+  background: radial-gradient(ellipse at 50% 30%, #2a2440 0%, #141024 50%, #08060e 100%);
+}
+.card.r-legend .c-frame { border-color: transparent; box-shadow: inset 0 0 calc(var(--cw) * 0.18) rgba(255,255,255,.25); }
+.card.r-legend .c-name { color: #fff6e0; text-shadow: 0 0 6px #ffd27a, 0 0 12px #c890ff; }
+.card.r-legend .c-art { color: #ffffff; background: radial-gradient(ellipse at 50% 55%, rgba(200,160,255,.45), transparent 70%); }
+.card.r-legend .c-art svg { animation: legHue 4s linear infinite; filter: drop-shadow(0 0 6px #c890ff) drop-shadow(0 0 10px #8fd8ff); }
+.card.r-legend .c-type::after { content: ' · Legendär'; color: #ffd27a; }
+@keyframes legHue { 0% { color: #ff9a9a; } 25% { color: #ffe7a0; } 50% { color: #b8ffcf; } 75% { color: #a8e0ff; } 100% { color: #ff9a9a; } }
+.card.t-status { background: repeating-linear-gradient(45deg, #2a1418 0 8px, #1c0e12 8px 16px); --tc: #a04a5a; }
+.card.t-status .c-name { color: #ffb0b8; }
+.card.t-status .c-cost { background: radial-gradient(circle at 35% 30%, #d0c0c4, #6a4a52 60%, #2a1418); box-shadow: none; color: #fff; }

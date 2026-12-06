@@ -5,7 +5,16 @@ Ein Run führt durch fünf Epochen – Fantasy, Steampunk, Modern Warfare, Cyber
 Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **Epochenbruch**:
 Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück.
 
-## Stand: Stufe 3
+## Stand: Stufe 4
+- **Gegnername und Spezialfähigkeit** stehen dauerhaft unter dem Lebensbalken
+- **Gegner mit Sondermechaniken:** Dieb (stiehlt Gold, flieht, gibt Beute beim Tod zurück), Verderber (Wunden/Viren ins Deck),
+  Regeneration, Panzerung, Wut, Phasenwechsel, Schildgenerator, Explosiv, Unterstützer (schützt/heilt Verbündete), Beschwörer (alle Bosse rufen Verstärkung)
+- **5 neue Gegner:** Höhlentroll, Schildmechaniker, Feldsanitäter, Holo-Doppelgänger, Nanitenschwarm
+- **10 legendäre Zeitkarten** für alle Klassen mit Prisma-Rahmen: Zeitriss, Echoklinge, Paradoxon, Epochenbeben, Spiegelzeit, Seelenraub, Kettenreaktion, Blutpakt, Chronoschild, Zeitschleife
+- **Mehr Animationen:** Schlagvarianten (Hieb, Stoß, Rückhand, Aufwärtshieb, Überkopf-Sprung), Gegnerangriffe als Sprung, Bodenstoß, Strahl, Wurf oder Sturmlauf, Todesarten nach Gegnertyp (Maschine explodiert, Untote zerfallen, Xenos platzen), Block- und Buff-Effekte je Epoche, Macht-Embleme
+- **Fortsetzen genau an der Stelle**, an der die App geschlossen wurde (Kampf, Belohnung, Epochenbruch, Tauschhaus)
+
+## Stufe 3
 - **Alle vier Klassen spielbar**, jede durch alle fünf Epochen mit eigenem Deck (19 Karten je Klasse), Spezial und Finisher je Epoche:
   - **Schütze** (Fokus verdoppelt den nächsten Angriff, Markierung): Waldläufer → Revolverheld → Sniper → Smartgun-Söldner → Railgun-Schütze; Finisher Pfeilsturm · Revolverballade · Präzisionsschlag · Smartlink-Salve · Railgun-Überladung
   - **Arkanist** (Brand, Detonation, Kombos): Magier → Plasmid-Junkie → EloKa-Spezialist → Netrunner → Psioniker; Finisher Meteorregen · Plasmidsturm · Drohnenschwarm · Neuro-Kaskade · Psi-Nova

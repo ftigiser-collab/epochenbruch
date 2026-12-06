@@ -31,7 +31,7 @@ function showTitle() {
       modal('<h2>Neuer Run?</h2><p>Der gespeicherte Run geht verloren.</p>', [{ label: 'Abbrechen', value: false, cls: 'ghost' }, { label: 'Neu starten', value: true }]).then(ok => { if (ok) { clearSave(); showClassSelect(); } });
     } else showClassSelect();
   };
-  if (saveData) $('#t-cont').onclick = () => { G.run = migrate(saveData); showMap(); };
+  if (saveData) $('#t-cont').onclick = () => { G.run = migrate(saveData); resumeRun(); };
 }
 
 /* ---------- Klassenwahl ---------- */
@@ -87,6 +87,21 @@ function newRun(cls) {
   };
   save();
   showMap(true);
+}
+
+/* Fortsetzen genau dort, wo die App geschlossen wurde */
+function resumeRun() {
+  const r = G.run, p = r.pending;
+  if (!p) { showMap(); return; }
+  if (p.type === 'eb') { showEpochenbruch(); return; }
+  if (p.type === 'trade') { showTauschhaus(0, true); return; }
+  if (p.type === 'reward') { showReward(p.kind); return; }
+  if (p.type === 'fight') startBattle('normal');
+  else if (p.type === 'elite' || p.type === 'boss') startBattle(p.type);
+  else if (p.type === 'rest') showRest();
+  else if (p.type === 'shop') showShop();
+  else if (p.type === 'event') showEvent();
+  else showMap();
 }
 
 function migrate(r) {
@@ -222,6 +237,7 @@ function showMap(fresh) {
   FX.S.entities = [];
   FX.S.dimTarget = 0; FX.S.barsTarget = 0;
   FX.setScene('map', EP(r.ep).scene);
+  r.pending = null;
   save();
   renderTop();
   const avail = availableNodes();
@@ -261,6 +277,7 @@ async function enterNode(rr, i, el) {
   r.pos = { r: rr, i };
   r.path.push([rr, i]);
   r.floor = rr + 1;
+  r.pending = { type: nd.type };
   save();
   if (el) {
     el.classList.add('pick');
@@ -278,12 +295,14 @@ async function enterNode(rr, i, el) {
 
 /* ---------- Belohnung ---------- */
 function rollCards(n, eliteBonus = false) {
-  const pool = r => Object.keys(CARDS).filter(id => CARDS[id].rar === r && CARDS[id].cls === curCls() && (!CARDS[id].eps || CARDS[id].eps.includes(curEp())));
+  const pool = r => Object.keys(CARDS).filter(id => CARDS[id].rar === r && (r === 'legend' || (CARDS[id].cls === curCls() && (!CARDS[id].eps || CARDS[id].eps.includes(curEp())))));
   const out = [];
   let guard = 0;
+  let legendDone = false;
   while (out.length < n && guard++ < 50) {
     const x = Math.random();
-    const rar = x < (eliteBonus ? 0.18 : 0.07) ? 'rare' : x < (eliteBonus ? 0.55 : 0.4) ? 'uncommon' : 'common';
+    let rar = x < (eliteBonus ? 0.18 : 0.07) ? 'rare' : x < (eliteBonus ? 0.55 : 0.4) ? 'uncommon' : 'common';
+    if (!legendDone && Math.random() < (eliteBonus ? 0.1 : 0.03)) { rar = 'legend'; legendDone = true; }
     const id = pick(pool(rar));
     if (!out.includes(id)) out.push(id);
   }
@@ -308,9 +327,14 @@ function showReward(kind) {
   FX.setScene('map', EP(r.ep).scene);
   let gold = kind === 'elite' ? randInt(28, 38) : randInt(12, 20);
   if (hasRelic('goldzahn')) gold = Math.round(gold * 1.5);
-  r.gold += gold;
-  const relic = kind === 'elite' ? rollRelic() : null;
-  if (relic) gainRelic(relic);
+  const first = !(r.pending && r.pending.type === 'reward' && r.pending.done);
+  let relic = null;
+  if (first) {
+    r.gold += gold;
+    relic = kind === 'elite' ? rollRelic() : null;
+    if (relic) gainRelic(relic);
+  } else gold = 0;
+  r.pending = { type: 'reward', kind, done: true };
   const choices = rollCards(3, kind === 'elite');
   const dropItem = (kind === 'elite' && Math.random() < 0.75) || (kind !== 'elite' && Math.random() < 0.15) ? rollItem() : null;
   save();
@@ -408,7 +432,8 @@ function showShop() {
   const price = rar => ({ common: randInt(45, 55), uncommon: randInt(70, 85), rare: randInt(130, 150) }[rar]);
   const gearStock = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: randInt(110, 135), sold: false }));
   const stock = [...rollCards(3), ...rollCards(1, true)];
-  const items = stock.map(id => ({ id, price: price(CARDS[id].rar), sold: false }));
+  if (Math.random() < 0.35) stock.push(pick(Object.keys(CARDS).filter(k => CARDS[k].rar === 'legend')));
+  const items = [...new Set(stock)].map(id => ({ id, price: CARDS[id].rar === 'legend' ? randInt(170, 200) : price(CARDS[id].rar), sold: false }));
   const relicIds = [rollRelic(), rollRelic()].filter((v, i, a) => v && a.indexOf(v) === i);
   const relics = relicIds.map(id => ({ id, price: randInt(140, 165), sold: false }));
   let removeUsed = false;
@@ -713,12 +738,14 @@ async function showEpochenbruch() {
 }
 
 /* ---------- Tauschhaus: Splitter gegen die neue Epoche ---------- */
-async function showTauschhaus(gained) {
+async function showTauschhaus(gained, resume) {
   const r = G.run;
+  if (resume) { await tradeShop(0); return; }
   const oldEp = r.ep;
   const next = EPOCHS[EP_INDEX(r.ep) + 1];
   const c = CLASSES[r.cls];
   // Verwandlung
+  r.pending = { type: 'trade' };
   r.act += 1;
   r.ep = next.id;
   r.floor = 0; r.pos = null; r.path = [];
@@ -752,7 +779,15 @@ async function showTauschhaus(gained) {
   toast(`${oldF.form} → ${newF.form}`, 2000);
   await wait(1400);
   renderTop();
+  await tradeShop(gained);
+}
 
+async function tradeShop(gained) {
+  const r = G.run;
+  const next = EP(r.ep);
+  const newF = formOf(r.cls, r.ep);
+  FX.setScene(next.scene);
+  renderTop();
   // Angebot
   const pool = (rar) => Object.keys(CARDS).filter(id => CARDS[id].rar === rar && CARDS[id].cls === r.cls && (!CARDS[id].eps || CARDS[id].eps.includes(next.id)));
   const uniq = Object.keys(CARDS).filter(id => CARDS[id].eps && CARDS[id].eps.includes(next.id) && CARDS[id].cls === r.cls);
@@ -762,6 +797,7 @@ async function showTauschhaus(gained) {
     ...pickN(pool('uncommon'), 2).map(id => ({ id, up: Math.random() < 0.3 })),
     ...pickN(pool('rare'), 1).map(id => ({ id, up: false })),
     ...pickN(uniq.filter(id => CARDS[id].rar !== 'rare'), 1).map(id => ({ id, up: true })),
+    ...pickN(Object.keys(CARDS).filter(id => CARDS[id].rar === 'legend'), 1).map(id => ({ id, up: false })),
   ].filter((o, i, a) => a.findIndex(x => x.id === o.id) === i).map(o => ({ ...o, price: TRADE[CARDS[o.id].rar] + (o.up ? TRADE.upgraded : 0), sold: false }));
   const relicOffers = shuffle(Object.keys(RELICS)).slice(0, 3).map(id => ({ id, price: TRADE.relic, sold: false }));
   const gearOffers = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: TRADE.item, sold: false }));
@@ -824,7 +860,7 @@ async function showTauschhaus(gained) {
       };
     });
     $('#tr-deck').onclick = () => pickCardModal(`Dein Deck (${r.deck.length})`, r.deck, { pickable: false, cancel: 'Schließen' });
-    $('#tr-go').onclick = () => { FX.S.entities = []; showMap(true); };
+    $('#tr-go').onclick = () => { FX.S.entities = []; r.pending = null; showMap(true); };
   };
   render();
 }

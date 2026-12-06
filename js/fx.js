@@ -616,6 +616,22 @@ const FX = (() => {
         c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
         c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
         c.restore();
+      } else if (p.type === 'hex' || p.type === 'gear') {
+        c.globalAlpha = Math.min(1, k * 1.8) * p.alpha;
+        c.strokeStyle = p.color; c.lineWidth = Math.max(1, p.size * 0.22);
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.beginPath();
+        if (p.type === 'hex') {
+          for (let i = 0; i < 6; i++) c.lineTo(Math.cos(i * 1.0472) * p.size, Math.sin(i * 1.0472) * p.size);
+          c.closePath();
+        } else {
+          const n = 8;
+          for (let i = 0; i < n * 2; i++) { const r = i % 2 ? p.size : p.size * 0.72; const a = i / (n * 2) * Math.PI * 2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+          c.closePath();
+          c.moveTo(p.size * 0.3, 0); c.arc(0, 0, p.size * 0.3, 0, Math.PI * 2);
+        }
+        c.stroke();
+        c.restore();
       } else if (p.type === 'rain') {
         c.globalAlpha = p.alpha;
         c.strokeStyle = p.color; c.lineWidth = 1;

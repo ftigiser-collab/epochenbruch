@@ -92,6 +92,7 @@ function cardVals(ci) {
   const v = Object.assign({}, d.v, ci.up ? d.up : {});
   const k = EP_SCALE[actIdx()];
   if (k !== 1) for (const key of SCALED) if (typeof v[key] === 'number') v[key] = Math.round(v[key] * k);
+  if (ci.bonus && typeof v.dmg === 'number') v.dmg += ci.bonus;
   return v;
 }
 function cardName(ci) {
@@ -104,6 +105,8 @@ function cardArt(ci) {
 }
 function atkBonus() { return hasGear('w_dmg') ? 3 : 0; }
 function cardCost(ci) {
+  if (CARDS[ci.id].unplayable) return 0;
+  if (B && B.freeTurn) return 0;
   const v = cardVals(ci);
   return v.cost !== undefined ? v.cost : CARDS[ci.id].cost;
 }
@@ -134,9 +137,9 @@ function cardEl(ci, opts = {}) {
   const div = document.createElement('div');
   div.className = `card t-${d.type} r-${d.rar} ep-${curEp()}${ci.up ? ' up' : ''}`;
   div.innerHTML = `
-    ${ci.up ? '<div class="c-upglow"></div>' : ''}
+    ${d.rar === 'legend' ? '<div class="c-legglow"></div>' : ci.up ? '<div class="c-upglow"></div>' : ''}
     <div class="c-frame"></div>
-    <div class="c-cost">${cardCost(ci)}</div>
+    <div class="c-cost">${d.unplayable ? '–' : cardCost(ci)}</div>
     <div class="c-name">${cardName(ci)}${ci.up ? '+' : ''}</div>
     <div class="c-art">${ci.up ? '<div class="c-rays"></div>' : ''}<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${cardArt(ci)}</svg></div>
     ${ci.up ? '<div class="c-upbadge">▲</div><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>' : ''}
@@ -148,7 +151,7 @@ function refreshCardEl(div, ci) {
   const t = div.querySelector('.c-text');
   if (t) t.innerHTML = `<span>${cardText(ci, true)}</span>`;
   const c = div.querySelector('.c-cost');
-  if (c) c.textContent = cardCost(ci);
+  if (c) c.textContent = CARDS[ci.id].unplayable ? '–' : cardCost(ci);
 }
 
 /* ---------- Overlays ---------- */

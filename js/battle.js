@@ -96,6 +96,7 @@ async function startTurn() {
   if (p.st.energized) { B.energy += p.st.energized; p.st.energized = 0; }
   B.cardsThisTurn = 0;
   B.turnFirst = true;
+  B.freeTurn = false;
   if (p.st.eagle) p.st.focus = (p.st.focus || 0) + p.st.eagle;
   if (p.st.pyre && B.turn > 0) api.statusAll('burn', p.st.pyre);
   if (p.st.plague && B.turn > 0) api.statusAll('poison', p.st.plague);
@@ -122,6 +123,13 @@ async function endTurn() {
   B.busy = true;
   deselect();
   updateBattleUI();
+  const vir = B.hand.filter(c => c.id === 'virus').length;
+  if (vir) { await api.loseHp(2 * vir); FX.text(pe().x, pe().y - 140 * FX.S.u, `Virus −${2 * vir}`, { color: '#4ff0ff', size: 15 }); }
+  if (B.player.st.chrono && B.cardsThisTurn > 0) {
+    const n = Math.round(3 * B.player.st.chrono * B.cardsThisTurn * EP_SCALE[actIdx()]);
+    B.player.block += n;
+    await blockFx(n);
+  }
   // Hand ablegen
   const S = FX.S;
   const hand = B.hand.slice();
@@ -290,7 +298,7 @@ function bindCardInput(el, ci) {
           target = enemyAt(ev.clientX, ev.clientY);
           if (!target && alive().length === 1) target = alive()[0];
         }
-        if (!d.tgt || target) { B.hover = null; await playCard(ci, target); return; }
+        if (!d.tgt || target) { B.hover = null; const ok = await playCard(ci, target); if (!ok && B) { B.selected = null; layoutHand(); } return; }
       }
       B.hover = null;
       B.selected = null;
@@ -312,6 +320,7 @@ function bindCardInput(el, ci) {
 function onCardTap(ci) {
   if (!B || B.busy || B.over) return;
   const d = CARDS[ci.id];
+  if (d.unplayable) { toast(`${d.name}: unspielbar`); nudge(ci.el); return; }
   if (B.selected === ci) {
     if (!d.tgt || alive().length === 1) { playCard(ci, d.tgt ? alive()[0] : null); return; }
     deselect();
@@ -399,7 +408,7 @@ function updateBattleUI() {
   $('#btn-end').disabled = B.busy;
   for (const ci of B.hand) {
     if (!ci.el) continue;
-    ci.el.classList.toggle('dim', cardCost(ci) > B.energy);
+    ci.el.classList.toggle('dim', cardCost(ci) > B.energy || !!CARDS[ci.id].unplayable);
     refreshCardEl(ci.el, ci);
   }
   if (G.run) {
@@ -435,8 +444,8 @@ FX.hooks.overlay = (c, S) => {
         c.globalAlpha = a;
       }
     }
-    drawBar(c, x, y + 14 * u, 64 * u, e, '#d83a3a');
-    drawStatuses(c, x, y + 32 * u, e.st, u);
+    drawBar(c, x, y + 14 * u, (alive().length >= 3 ? 52 : 64) * u, e, '#d83a3a');
+    drawStatuses(c, x, y + 47 * u, e.st, u);
     drawIntent(c, e, x, y - e.def.h * u * e.ent.s - 26 * u, u, S.t);
   }
   const p = B.player;
@@ -522,7 +531,9 @@ function drawIntent(c, e, x, y, u, t) {
   if (m.dmg) icons.push('atk');
   if (m.blk) icons.push('def');
   if (m.str || m.heal) icons.push('buff');
-  if (m.weak || m.vuln) icons.push('debuff');
+  if (m.weak || m.vuln || m.addCard) icons.push('debuff');
+  if (m.blkAll && !m.blk) icons.push('def');
+  if ((m.healAll || m.summon || m.steal || m.flee) && !m.str && !m.heal) icons.push('buff');
   const gap = 22 * u;
   let ix = x - (icons.length - 1) * gap / 2 - (m.dmg ? 8 * u : 0);
   for (const ic of icons) {
@@ -661,7 +672,7 @@ function damage(t, amount) {
 }
 
 function hitEnemy(t, dmg, opts = {}) {
-  if (!t || t.dead) return;
+  if (!B || !t || t.dead) return;
   const res = opts.pierce ? (() => { const a = Math.max(0, Math.floor(dmg)); t.hp = Math.max(0, t.hp - a); return { blocked: 0, hpLoss: a }; })() : damage(t, dmg);
   impact(t, dmg, res, opts);
   B.fin = Math.min(100, B.fin + dmg * FIN_PER_DMG);
@@ -731,6 +742,7 @@ const api = {
     base += atkBonus();
     if (B.turnFirst && hasGear('w_open')) base += 6;
     B.turnFirst = false;
+    if (B.player.st.focus > 0) { base *= 2; B.player.st.focus--; FX.text(pe().x, pe().y - 112 * FX.S.u, 'Fokus ×2', { color: '#ffe7a0', size: 15 }); }
     if (playerStyle() !== 'melee') {
       const stl = playerStyle();
       for (let k = 0; k < times; k++) {
@@ -887,6 +899,7 @@ function specialReadyFx() {
 async function playCard(ci, target) {
   if (!B || B.busy || B.over) return false;
   const d = CARDS[ci.id];
+  if (d.unplayable) { toast(`${d.name}: unspielbar`); nudge(ci.el); return false; }
   const cost = cardCost(ci);
   if (cost > B.energy) { toast('Nicht genug Energie'); nudge(ci.el); deselect(); return false; }
   if (d.tgt && (!target || target.dead)) {
@@ -918,12 +931,22 @@ async function playCard(ci, target) {
   updateBattleUI();
   B.curUp = !!ci.up;
   if (ci.up) upgradePlayFx();
+  if (d.rar === 'legend') legendPlayFx();
+  B.playingPower = d.type === 'power';
   try {
     await d.play(api, target, cardVals(ci), ci);
   } catch (err) { console.error(err); }
+  B.playingPower = false;
+  if (!B) return true;
   if (d.type === 'power') { /* bleibt aktiv, Karte verschwindet */ }
   else if (d.ex) B.exhaust.push(ci);
-  else B.disc.push(ci);
+  else if (d.echo && !B.over && B.hand.length < 10) {
+    ci.bonus = (ci.bonus || 0) + 3;
+    B.hand.push(ci);
+    makeHandCard(ci);
+    FX.text(pe().x, pe().y - 130 * FX.S.u, `${cardName(ci)} kehrt zurück (+3)`, { color: '#e0d0ff', size: 13 });
+  } else B.disc.push(ci);
+  if (d.type !== 'power' && !d.ex && ci.id !== 'zeitschleife') B.lastPlayed = ci;
   api.charge(SPECIAL_PER_CARD + (hasGear('w_charge') ? 6 : 0));
   B.cardsThisTurn++;
   B.curUp = false;
@@ -945,7 +968,7 @@ async function onSpecialBtn() {
   B.targeting = 'special';
   layoutHand();
   $('#btn-special').classList.add('arming');
-  toast('Ziel für Schildbrecher antippen', 1200);
+  toast(`Ziel für ${B.ep.special.name} antippen`, 1200);
 }
 
 async function doSpecial(t) {
@@ -1139,49 +1162,10 @@ async function enemyAct(e) {
   FX.text(ent.x, top - 34 * u, m.name, { color: '#ffffff', size: 14, vy: -26, life: 1.3 });
   await wait(260);
 
+  if (m.flee) { await enemyFlee(e); return; }
   if (m.dmg) {
-    const hits = m.hits || 1;
-    FX.tween(ent, { atk: 1 }, 160, 'out');
-    const tx = p.x + p.ox + 10 * u, ty = p.y - 50 * u;
-    if (!e.def.ranged) {
-      const dx = (p.x - ent.x) + (e.def.w * ent.s + 34) * u;
-      if (e.def.fig === 'orc') FX.tween(ent, { weapon: -2.3 }, 200, 'out');
-      if (e.def.fig === 'golem') FX.tween(ent, { slam: -1 }, 200, 'out');
-      await FX.tween(ent, { ox: dx * 0.9 }, 200, 'in');
-    }
-    for (let h = 0; h < hits; h++) {
-      if (B.over) break;
-      if (e.def.ranged) {
-        const col = e.def.fig === 'lich' ? '#46ff9e' : e.def.fig === 'cultist' ? '#b066ff' : e.def.color || '#cfe8ff';
-        if (e.def.fig === 'skeleton') { ent.draw = 1; setTimeout(() => { ent.draw = 0; }, 120); }
-        const sx = ent.x - 18 * u * ent.s, sy = top + e.def.h * u * ent.s * 0.35;
-        await projectile(sx, sy, tx, ty, col, hits > 1 ? 160 : 280, e.def.boss ? 9 : 5);
-      } else {
-        if (e.def.fig === 'orc') await FX.tween(ent, { weapon: 1.3 }, 90, 'in');
-        else if (e.def.fig === 'golem') { await FX.tween(ent, { slam: 1.2 }, 90, 'in'); FX.shards(tx, p.y, { n: 10 }); }
-        else await FX.tween(ent, { ox: ent.ox - 10 * u }, 70, 'in');
-        FX.slash(tx, ty, { r: 34, color: '#ff8a6a', w: 10, flip: -1 });
-      }
-      hitPlayer(calcDmg(m.dmg, e, B.player), e, m.dmg >= 15);
-      if (!e.def.ranged && h < hits - 1) {
-        if (e.def.fig === 'orc') await FX.tween(ent, { weapon: -2.3 }, 150, 'out');
-        else await FX.tween(ent, { ox: ent.ox + 14 * u }, 120, 'out');
-      }
-      await wait(hits > 1 ? 120 : 160);
-    }
-    FX.tween(ent, { atk: 0 }, 300, 'out');
-    if (m.suicide && !e.dead) {
-      explosion(ent.x + ent.ox, ent.y - 50 * u, 0.7);
-      e.hp = 0;
-      killEnemy(e);
-      updateBattleUI();
-      return;
-    }
-    if (!e.def.ranged) {
-      if (e.def.fig === 'orc') FX.tween(ent, { weapon: -0.5 }, 300, 'out');
-      if (e.def.fig === 'golem') FX.tween(ent, { slam: 0 }, 300, 'out');
-      await FX.tween(ent, { ox: 0 }, 300, 'out');
-    }
+    const res = await enemyAttack(e, m);
+    if (res === 'dead') return;
   }
   if (B.over) return;
   if (m.blk) {
@@ -1216,6 +1200,7 @@ async function enemyAct(e) {
     FX.text(ent.x, top - 6 * u, `+${m.heal}`, { color: '#6affb0', size: 18 });
     await wait(300);
   }
+  if (!B.over && !e.dead) await enemySpecials(e, m);
   updateBattleUI();
 }
 
@@ -1227,6 +1212,17 @@ function hitPlayer(dmg, src, heavy) {
     FX.tween(e, { ox: -26 * u, alpha: 0.4 }, 90, 'out').then(() => FX.tween(e, { ox: 0, alpha: 1 }, 260, 'out'));
     for (let i = 0; i < 12; i++) FX.spawn({ x: e.x + FX.rnd(-14, 14) * u, y: e.y - FX.rnd(0, 90) * u, vx: -80 * u, life: 0.4, size: FX.rnd(3, 6) * u, color: '#c8b0ff', type: 'square', rot: Math.random() * 3, alpha: 0.6 });
     FX.text(e.x, e.y - 100 * u, 'Ausgewichen', { color: '#d0c0ff', size: 16 });
+    updateBattleUI();
+    return;
+  }
+  if (p.st.reflect > 0 && src && !src.dead) {
+    p.st.reflect--;
+    const e2 = pe(), u2 = FX.S.u;
+    FX.ring(e2.x + 20 * u2, e2.y - 50 * u2, { color: '#e0d0ff', grow: 260, life: 0.4, lw: 5 });
+    const hs = hitPoint(src);
+    projectile(e2.x + 20 * u2, e2.y - 50 * u2, hs.x, hs.y, '#e0d0ff', 160, 6);
+    FX.text(e2.x, e2.y - 110 * u2, 'Zurückgeworfen', { color: '#e0d0ff', size: 15 });
+    setTimeout(() => { if (B && !src.dead) hitEnemy(src, dmg, { holy: true }); }, 170);
     updateBattleUI();
     return;
   }
@@ -1266,6 +1262,8 @@ async function checkVictory() {
   UI.battle.classList.add('hidden');
   FX.S.entities = [pe()];
   B = null;
+  r.pending = kind === 'boss' ? { type: 'eb' } : { type: 'reward', kind };
+  save();
   renderTop();
   if (kind === 'boss') { showEpochenbruch(); return; }
   showReward(kind);
@@ -1403,3 +1401,13 @@ api.sigil = async function (t) {
   FX.ring(h.x, h.y, { color: '#ff8a7a', grow: 120, life: 0.5, r0: 30, lw: 3 });
   await wait(220);
 };
+
+function legendPlayFx() {
+  const p = pe(), u = FX.S.u;
+  const cols = ['#ff6a6a', '#ffd27a', '#9cffb8', '#8fd8ff', '#c890ff'];
+  for (let i = 0; i < 30; i++) {
+    const a = i / 30 * Math.PI * 2;
+    FX.spawn({ x: p.x + Math.cos(a) * 50 * u, y: p.y - 50 * u + Math.sin(a) * 60 * u, tx: p.x, ty: p.y - 50 * u, home: 5, life: 0.5, size: 3 * u, color: cols[i % 5], type: 'glow' });
+  }
+  FX.ring(p.x, p.y - 50 * u, { color: '#ffffff', grow: 260, life: 0.4, lw: 3, r0: 60 });
+}
