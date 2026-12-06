@@ -330,5 +330,13 @@ function vibe(p) {
 /* ---------- Start ---------- */
 showTitle();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* egal */ });
+  // Nach einem Update übernimmt der neue Service Worker – einmal neu laden, damit alle Dateien zusammenpassen
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => reg.update()).catch(() => { /* egal */ });
 }

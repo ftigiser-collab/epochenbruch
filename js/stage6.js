@@ -34,7 +34,7 @@ function decorateEnemy(e) {
   ent.back = def.color;
   ent.vs = def.vs || 1;
   if (!def.boss && !def.mini && !def.elite && !def.tint) {
-    ent.tint = FIG.parseTint({ h: FX.rnd(-14, 14), s: FX.rnd(0.85, 1.15), b: FX.rnd(0.9, 1.07) });
+    if (FIG.parseTint) ent.tint = FIG.parseTint({ h: FX.rnd(-14, 14), s: FX.rnd(0.85, 1.15), b: FX.rnd(0.9, 1.07) });
     ent.vs *= FX.rnd(0.94, 1.06);
   }
 }
