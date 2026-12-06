@@ -11,7 +11,7 @@ const FIN_PER_HPLOSS = 0.7;
 async function startBattle(kind) {
   const r = G.run;
   const E = ENCOUNTERS[r.ep] || ENCOUNTERS.fantasy;
-  const pool = kind === 'boss' ? E.boss : kind === 'elite' ? E.elite : (r.floor <= 2 ? E.easy : E.normal);
+  const pool = kind === 'boss' ? E.boss : kind === 'mini' ? (E.mini || E.elite) : kind === 'elite' ? E.elite : (r.floor <= 2 ? E.easy : E.normal);
   const enc = pick(pool);
   const ep = curForm();
   clearScreen();
@@ -37,7 +37,7 @@ async function startBattle(kind) {
   FX.S.entities = [pEnt, ...B.enemies.map(e => e.ent)];
   layoutBattle();
 
-  B.draw = shuffle(r.deck.map(c => ({ id: c.id, up: c.up, uid: uid() })));
+  B.draw = shuffle(r.deck.map(c => ({ id: c.id, up: c.up, upv: c.upv, uid: uid() })));
   if (hasRelic('ankerkette')) B.player.block = 10;
   if (hasRelic('kriegsbanner')) B.player.st.str = 1;
   if (hasRelic('funkenrune')) B.fin = 30;
@@ -56,7 +56,9 @@ async function startBattle(kind) {
   B.enemies.forEach((e, i) => setTimeout(() => FX.tween(e.ent, { ox: 0 }, 600, 'out'), 120 + i * 120));
   const names = [...new Set(B.enemies.map(e => e.def.name))].join(' · ');
   const title = kind === 'boss' ? 'BOSS' : kind === 'elite' ? 'ELITE' : `Etage ${r.floor}`;
-  await banner(title, names, kind === 'boss' ? 1500 : 1000, kind);
+  battleSetup(kind);
+  if (kind === 'boss' || kind === 'mini') await bossIntro(kind);
+  else await banner(title, names, 1000, kind);
   if (kind === 'boss') { FX.shake(0.4); FX.light(B.enemies[0].ent.x, B.enemies[0].ent.y - 80 * FX.S.u, { r: 260, color: B.enemies[0].def.color, life: 1.2 }); }
   planIntents();
   await startTurn();
@@ -91,7 +93,7 @@ async function startTurn() {
   B.turn++;
   const p = B.player;
   if (p.st.retain > 0) p.st.retain--;
-  else if (!p.st.barricade && B.turn > 1) p.block = 0;
+  else if (!p.st.barricade && B.turn > 1) p.block = anom('stillstand') ? Math.floor(p.block / 2) : 0;
   B.energy = B.maxEnergy;
   if (p.st.energized) { B.energy += p.st.energized; p.st.energized = 0; }
   B.cardsThisTurn = 0;
@@ -103,7 +105,8 @@ async function startTurn() {
   if (p.st.plated) { p.block += p.st.plated; blockFx(p.st.plated, true); }
   updateBattleUI();
   bannerTurn('Dein Zug');
-  let n = 5;
+  if (anom('zerfall') && B.turn > 1) { if (await zerfallTick()) return; }
+  let n = 5 + (anom('hast') ? 1 : 0);
   if (B.turn === 1 && hasRelic('sanduhr')) n += 2;
   await drawCards(n);
   B.busy = false;

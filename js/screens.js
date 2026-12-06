@@ -24,7 +24,7 @@ function showTitle() {
         ${saveData ? `<button class="btn big" id="t-cont">Fortsetzen <small>Akt ${saveData.act || 1} · ${EP(saveData.ep || 'fantasy').name} · Etage ${saveData.floor}</small></button>` : ''}
         <button class="btn big ${saveData ? 'ghost' : ''}" id="t-new">Neuer Run</button>
       </div>
-      <div class="ver">Stufe 3 · 4 Klassen · Akte 1–5</div>
+      <div class="ver">Stufe 5 · ◆ ${META.total} Splitter-Bilanz</div>
     </div>`, 'title');
   $('#t-new').onclick = () => {
     if (saveData) {
@@ -97,7 +97,7 @@ function resumeRun() {
   if (p.type === 'trade') { showTauschhaus(0, true); return; }
   if (p.type === 'reward') { showReward(p.kind); return; }
   if (p.type === 'fight') startBattle('normal');
-  else if (p.type === 'elite' || p.type === 'boss') startBattle(p.type);
+  else if (p.type === 'elite' || p.type === 'boss' || p.type === 'mini') startBattle(p.type);
   else if (p.type === 'rest') showRest();
   else if (p.type === 'shop') showShop();
   else if (p.type === 'event') showEvent();
@@ -171,6 +171,7 @@ const NODE = {
   rest: { icon: '🔥', name: 'Rast' },
   shop: { icon: '🛒', name: 'Händler' },
   event: { icon: '❓', name: 'Ereignis' },
+  mini: { icon: '⭐', name: 'Mini-Boss' },
   boss: { icon: '👑', name: 'Boss' },
 };
 
@@ -207,7 +208,7 @@ function genMap() {
     rows[r].forEach(nd => {
       if (r === 7) { nd.type = 'rest'; return; }
       const roll = Math.random();
-      if (r >= 3 && roll < 0.16) nd.type = 'elite';
+      if (r >= 3 && roll < (anom('blutmond') ? 0.3 : 0.16)) nd.type = 'elite';
       else if (r >= 2 && roll < 0.3) nd.type = 'rest';
       else if (r >= 1 && roll < 0.48) nd.type = 'event';
       else if (r >= 2 && roll < 0.58) nd.type = 'shop';
@@ -219,6 +220,11 @@ function genMap() {
   if (![...rows[5], ...rows[6]].some(n => n.type === 'elite')) pick(rows[5]).type = 'elite';
   // Keine Rast direkt vor der Rast-Reihe 7 nötig: Reihe 6 Rast → Kampf
   rows[6].forEach(n => { if (n.type === 'rest') n.type = 'fight'; });
+  // Mini-Boss: genau einer in den Reihen 4–6, nie auf dem garantierten Händler
+  const band = [...rows[4], ...rows[5], ...rows[6]];
+  const fights = band.filter(n => n.type === 'fight');
+  const miniCand = fights.length ? fights : band.filter(n => n.type === 'event' || (n.type === 'elite' && band.filter(m => m.type === 'elite').length > 1));
+  if (miniCand.length) pick(miniCand).type = 'mini';
   return rows;
 }
 
@@ -259,7 +265,7 @@ function showMap(fresh) {
     nodes += `<button class="node ${cls}" data-r="${nd.r}" data-i="${nd.i}" style="left:${nd.x * 100}%;top:${yOf(nd.r)}%"><span>${NODE[nd.type].icon}</span></button>`;
   }));
   setScreen(`
-    <div class="map-head"><div class="map-act">Akt ${r.act} · <b style="color:${EP(r.ep).color}">${EP(r.ep).name}</b></div><div class="map-sub">${EP(r.ep).region}</div></div>
+    <div class="map-head"><div class="map-act">Akt ${r.act} · <b style="color:${EP(r.ep).color}">${EP(r.ep).name}</b></div><div class="map-sub">${EP(r.ep).region}</div>${r.anomaly ? `<button class="map-anom" id="map-anom">${ANOMALIES[r.anomaly].icon} Anomalie: <b>${ANOMALIES[r.anomaly].name}</b></button>` : ''}</div>
     <div class="map-box"><svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div>
     <div class="map-legend">${Object.values(NODE).map(n => `<span>${n.icon} ${n.name}</span>`).join('')}</div>`, 'map');
   UI.screen.querySelectorAll('.node.avail').forEach(el => {
@@ -268,7 +274,9 @@ function showMap(fresh) {
   UI.screen.querySelectorAll('.node:not(.avail)').forEach(el => {
     el.onclick = () => { const nd = r.map[+el.dataset.r][+el.dataset.i]; toast(`${NODE[nd.type].icon} ${NODE[nd.type].name}${el.classList.contains('done') ? ' (besucht)' : ''}`); };
   });
-  if (fresh) toast('Wähle deinen Weg – unten beginnt der Akt', 2200);
+  const an = $('#map-anom');
+  if (an) an.onclick = () => toast(`${ANOMALIES[r.anomaly].icon} ${ANOMALIES[r.anomaly].name}: ${ANOMALIES[r.anomaly].desc}`, 3200);
+  if (fresh) toast(r.anomaly && r.anomaly !== 'windstille' ? `${ANOMALIES[r.anomaly].icon} ${ANOMALIES[r.anomaly].name}: ${ANOMALIES[r.anomaly].desc}` : 'Wähle deinen Weg – unten beginnt der Akt', 3200);
 }
 
 async function enterNode(rr, i, el) {
@@ -288,6 +296,7 @@ async function enterNode(rr, i, el) {
   if (nd.type === 'fight') startBattle('normal');
   else if (nd.type === 'elite') startBattle('elite');
   else if (nd.type === 'boss') startBattle('boss');
+  else if (nd.type === 'mini') startBattle('mini');
   else if (nd.type === 'rest') showRest();
   else if (nd.type === 'shop') showShop();
   else showEvent();
@@ -302,7 +311,7 @@ function rollCards(n, eliteBonus = false) {
   while (out.length < n && guard++ < 50) {
     const x = Math.random();
     let rar = x < (eliteBonus ? 0.18 : 0.07) ? 'rare' : x < (eliteBonus ? 0.55 : 0.4) ? 'uncommon' : 'common';
-    if (!legendDone && Math.random() < (eliteBonus ? 0.1 : 0.03)) { rar = 'legend'; legendDone = true; }
+    if (!legendDone && Math.random() < (eliteBonus ? 0.1 : 0.03) * (unlocked('legendplus') ? 2 : 1) * (anom('riss') ? 3 : 1)) { rar = 'legend'; legendDone = true; }
     const id = pick(pool(rar));
     if (!out.includes(id)) out.push(id);
   }
@@ -325,18 +334,23 @@ function showReward(kind) {
   const r = G.run;
   FX.S.entities = [];
   FX.setScene('map', EP(r.ep).scene);
-  let gold = kind === 'elite' ? randInt(28, 38) : randInt(12, 20);
+  const big = kind === 'elite' || kind === 'mini';
+  let gold = kind === 'mini' ? randInt(40, 52) : big ? randInt(28, 38) : randInt(12, 20);
   if (hasRelic('goldzahn')) gold = Math.round(gold * 1.5);
+  if (anom('goldrausch')) gold *= 2;
+  if (asc(6)) gold = Math.round(gold * 0.75);
   const first = !(r.pending && r.pending.type === 'reward' && r.pending.done);
   let relic = null;
   if (first) {
     r.gold += gold;
-    relic = kind === 'elite' ? rollRelic() : null;
+    relic = big ? rollRelic() : null;
     if (relic) gainRelic(relic);
   } else gold = 0;
   r.pending = { type: 'reward', kind, done: true };
-  const choices = rollCards(3, kind === 'elite');
-  const dropItem = (kind === 'elite' && Math.random() < 0.75) || (kind !== 'elite' && Math.random() < 0.15) ? rollItem() : null;
+  const choices = rollCards(anom('blutmond') ? 4 : 3, big);
+  const sureItem = kind === 'mini' || r.duel;
+  r.duel = false;
+  const dropItem = sureItem || (kind === 'elite' && Math.random() < 0.75) || (!big && Math.random() < 0.15) ? rollItem() : null;
   save();
   renderTop();
   setScreen(`
@@ -380,7 +394,7 @@ function showRest() {
   const r = G.run;
   FX.setScene(EP(r.ep).scene);
   showHero(FX.S.W * 0.5, FX.S.groundY, 1.1).spot = false;
-  const heal = Math.round(r.maxHp * 0.3) + (hasRelic('pilgerstab') ? 10 : 0);
+  const heal = Math.round(r.maxHp * (asc(3) ? 0.2 : 0.3)) + (hasRelic('pilgerstab') ? 10 : 0);
   // Lagerfeuer
   FX.hooks.beforeEntities = (c, S) => {
     const x = S.W * 0.5 + 60 * S.u, y = S.groundY;
@@ -414,9 +428,9 @@ function showRest() {
   };
   $('#rest-smith').onclick = async () => {
     const list = r.deck.filter(c => !c.up);
-    const ci = await pickCardModal('Karte verbessern', list, { preview: true, sub: 'Vorschau zeigt die verbesserte Version.' });
+    const ci = await pickCardModal('Karte verbessern', list, { preview: true, sub: 'Danach wählst du die Art der Verbesserung.' });
     if (!ci) return;
-    ci.up = true;
+    if (!(await chooseUpgrade(ci))) return;
     save();
     toast(`${cardName(ci)}+ verbessert`);
     FX.flash(0.25, '255,210,140');
@@ -570,7 +584,7 @@ const EVENTS = [
 function showEvent() {
   const r = G.run;
   FX.setScene('map', EP(r.ep).scene);
-  const evd = pick(EVENTS);
+  const evd = pickEvent();
   const [title, icon, text] = EVENT_TEXT[evd.key][r.ep];
   const ev = { title, icon, text };
   const opts = evd.opts(r);
@@ -585,7 +599,8 @@ function showEvent() {
     b.onclick = async () => {
       const o = opts[+b.dataset.k];
       if (o.ok === false) { toast('Nicht möglich'); return; }
-      let res = o.run();
+      let res = await o.run();
+      if (res && res.battle) return;
       if (o.item) {
         const id = rollItem();
         if (id) { const ok = await offerItem(id); res = ok ? `Du rüstest ${itemInfo(id).icon} ${itemInfo(id).name} aus.` : `Du lässt ${itemInfo(id).name} liegen.`; }
@@ -730,7 +745,7 @@ async function showEpochenbruch() {
   await wait(900);
   r.splinters += total;
   r.totalSplinters += total;
-  r.heirloom = { id: chosen.id, up: chosen.up };
+  r.heirloom = { id: chosen.id, up: chosen.up, upv: chosen.upv };
   if (r.act < 5) { await showTauschhaus(total); return; }
   showFinale();
   return;
@@ -749,14 +764,19 @@ async function showTauschhaus(gained, resume) {
   r.act += 1;
   r.ep = next.id;
   r.floor = 0; r.pos = null; r.path = [];
+  r.anomaly = rollAnomaly();
   r.map = genMap();
   r.relics = [];
   r.gear = { weapon: null, armor: null };
-  r.gold = 99;
+  r.gold = unlocked('startgold') ? 150 : 99;
   r.maxHp = c.hp + 10 * (r.act - 1);
   r.hp = r.maxHp;
   r.deck = STARTERS[r.cls].map(id => ({ id, up: false, uid: uid() }));
-  if (r.heirloom) r.deck.push({ id: r.heirloom.id, up: r.heirloom.up, uid: uid(), heir: true });
+  if (r.heirloom) {
+    if (unlocked('heirplus') && !r.heirloom.up) r.heirloom.up = true;
+    r.deck.push({ id: r.heirloom.id, up: r.heirloom.up, upv: r.heirloom.upv, uid: uid(), heir: true });
+  }
+  if (asc(7)) r.deck.push({ id: 'zeitnarbe', up: false, uid: uid() });
   save();
   FX.setScene(next.scene);
   const S = FX.S, u = S.u;
@@ -798,9 +818,9 @@ async function tradeShop(gained) {
     ...pickN(pool('rare'), 1).map(id => ({ id, up: false })),
     ...pickN(uniq.filter(id => CARDS[id].rar !== 'rare'), 1).map(id => ({ id, up: true })),
     ...pickN(Object.keys(CARDS).filter(id => CARDS[id].rar === 'legend'), 1).map(id => ({ id, up: false })),
-  ].filter((o, i, a) => a.findIndex(x => x.id === o.id) === i).map(o => ({ ...o, price: TRADE[CARDS[o.id].rar] + (o.up ? TRADE.upgraded : 0), sold: false }));
-  const relicOffers = shuffle(Object.keys(RELICS)).slice(0, 3).map(id => ({ id, price: TRADE.relic, sold: false }));
-  const gearOffers = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: TRADE.item, sold: false }));
+  ].filter((o, i, a) => a.findIndex(x => x.id === o.id) === i).map(o => ({ ...o, price: ascP(TRADE[CARDS[o.id].rar] + (o.up ? TRADE.upgraded : 0)), sold: false }));
+  const relicOffers = shuffle(Object.keys(RELICS)).slice(0, 3).map(id => ({ id, price: ascP(TRADE.relic), sold: false }));
+  const gearOffers = [rollItem('weapon'), rollItem('armor')].filter(Boolean).map(id => ({ id, price: ascP(TRADE.item), sold: false }));
   const render = () => {
     setScreen(`
       <div class="trade">
@@ -895,8 +915,4 @@ function showFinale() {
   $('#f-title').onclick = () => showTitle();
 }
 
-/* ---------- Start ---------- */
-showTitle();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* egal */ });
-}
+/* Start: siehe audio.js (lädt zuletzt) */

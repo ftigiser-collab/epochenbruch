@@ -117,4 +117,28 @@
     const a2 = e.atk || 0;
     glowDot(c, 4, -50 + hov, 10 + a2 * 8, '#ffffff', 0.9);
   };
+  FIG.brain = (c, e, t) => {
+    const hov = Math.sin(t * 1.3) * 6 - 22;
+    c.save(); c.translate(0, hov);
+    // Tentakel/Kabel
+    for (let i = 0; i < 5; i++) {
+      c.beginPath(); c.moveTo(-14 + i * 7, -50);
+      c.quadraticCurveTo(-18 + i * 9 + Math.sin(t * 2 + i) * 6, -24, -16 + i * 8 + Math.sin(t * 3 + i) * 8, -6);
+      c.strokeStyle = fc('#6a4a9a'); c.lineWidth = 2.2; c.stroke();
+    }
+    // Glaskuppel
+    c.save(); c.globalAlpha *= 0.35; circ(c, 0, -80, 36, '#1a1030', '#c8b0ff', 1.5); c.restore();
+    // Hirn
+    ell(c, 0, -80, 28, 22, 0, '#c87aa8', '#ffc0e0', 1.6);
+    for (let i = 0; i < 6; i++) {
+      c.beginPath(); c.arc(-14 + i * 6, -82 + (i % 2) * 6, 6, Math.PI * 0.9, Math.PI * 2.1);
+      c.strokeStyle = fc('#8a3a6a'); c.lineWidth = 1.4; c.stroke();
+    }
+    line(c, 0, -102, 0, -60, '#8a3a6a', 1.2);
+    const p = 0.6 + Math.sin(t * 4) * 0.3 + (e.atk || 0);
+    glowDot(c, 0, -80, 40 * p, '#b48aff', 0.5);
+    rrect(c, -16, -56, 32, 8, 3, '#3a3448', '#c8b0ff', 1.2);
+    glowDot(c, 10, -52, 6, '#ff4fd0', 0.9);
+    c.restore();
+  };
 })();

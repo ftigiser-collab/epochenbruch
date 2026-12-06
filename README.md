@@ -5,7 +5,20 @@ Ein Run führt durch fünf Epochen – Fantasy, Steampunk, Modern Warfare, Cyber
 Deine Klasse bleibt, ihr Deck wechselt mit jeder Epoche. Am Aktende kommt der **Epochenbruch**:
 Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte bleibt als Erbstück.
 
-## Stand: Stufe 4
+## Stand: Stufe 5
+- **Klang:** komplett live erzeugte Soundeffekte (Treffer, Schüsse je Epoche, Zauber, Block, Tode je Gegnertyp, Münzen …), Finisher mit Spannungsaufbau und Einschlag, eigene Musik je Epoche (Boss-Variante schneller), **Vibration** bei Treffern und Explosionen. Ton im Titel, in der Topbar und im Archiv schaltbar.
+- **Kartendetail:** Karte lange drücken → große Ansicht, beide Verbesserungsvarianten, Begriffserklärungen
+- **Schadensvorschau:** Angriffskarte gewählt oder gezogen → Schaden über jedem Gegner, ☠ bei tödlich, abgefangener Block
+- **Upgrade-Wahl:** ▲ Verstärkt (bessere Werte) oder ⚡ Leicht (1 Energie günstiger)
+- **Meta-Progression:** Splitter-Bilanz über alle Runs schaltet frei: Startrelikt-Wahl, mehr Zeitkarten, Startgold, veredeltes Erbstück, kosmetische Auren (Gold, Schatten, Prisma)
+- **Aufstiegsstufen 1–10** je Klasse nach einem Sieg (zähere Gegner, kürzere Rast, Zeitnarben, teurere Zeit …)
+- **Archiv:** Kodex der Gegner (Silhouetten bis zur ersten Begegnung), Karten je Klasse, Finisher, Statistik und letzte Runs, Freischaltungen, Optionen
+- **Epochen-Anomalien** je Akt: Goldrausch, Zeitzerfall, Hast, Stillstand, Funkensturm, Riss in der Zeit, Blutmond
+- **Mini-Bosse** (⭐ auf der Karte): Der Schwarze Ritter (Parade-Konter), Kapitän Tiefgang (Überdruck), Kommandant Eisenfaust (Artillerie + Verstärkung), Zwillinge Neon & Chrom (der Überlebende rast), Das Psi-Hirn (Viren + Phasenfeld)
+- **Boss-Intro** mit Kamerafahrt, Beinamen und epochenspezifischem Brüllen; Kamera-Punch bei Finishern
+- **4 neue Ereignisse** mit echten Entscheidungen: Glücksspiel, Mentor, Fluch-Relikt, Duell
+
+## Stufe 4
 - **Gegnername und Spezialfähigkeit** stehen dauerhaft unter dem Lebensbalken
 - **Gegner mit Sondermechaniken:** Dieb (stiehlt Gold, flieht, gibt Beute beim Tod zurück), Verderber (Wunden/Viren ins Deck),
   Regeneration, Panzerung, Wut, Phasenwechsel, Schildgenerator, Explosiv, Unterstützer (schützt/heilt Verbündete), Beschwörer (alle Bosse rufen Verstärkung)
@@ -35,9 +48,7 @@ Karten, Relikte und Gold werden zu Zeitsplittern eingeschmolzen, eine Karte blei
 - Karte antippen → hebt sich, nochmal antippen spielt sie (bei mehreren Gegnern: Gegner antippen)
 - Oder Karte nach oben ziehen und über dem Ziel loslassen
 - Gegner antippen zeigt Absicht und Status
-
-## Geplant
-- Sound und Musik
+- Karte lange drücken zeigt Details
 
 ## Technik
 Reines HTML/CSS/JS ohne Build-Schritt. `sw.js`: HTML network-first, Rest cache-first – bei Updates `VERSION` hochzählen.

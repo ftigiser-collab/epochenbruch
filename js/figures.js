@@ -65,6 +65,7 @@ const FIG = { _flash: 0 };
   }
 
   function emit(c, lx, ly, o) {
+    if (FIG._noEmit) return;
     const m = c.getTransform(), d = FX.S.DPR;
     FX.spawn(Object.assign({ x: (m.a * lx + m.c * ly + m.e) / d, y: (m.b * lx + m.d * ly + m.f) / d }, o));
   }

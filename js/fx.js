@@ -14,6 +14,7 @@ const FX = (() => {
     scene: 'title', dim: 0, dimTarget: 0, bars: 0, barsTarget: 0,
     freeze: 0, trauma: 0, flash: 0, flashColor: '255,255,255',
     tint: 0, tintColor: '255,200,120', glitch: 0,
+    cam: { z: 1, x: 0, y: 0 },
     entities: [], ambient: true, sceneFade: 0,
   };
 
@@ -898,6 +899,7 @@ const FX = (() => {
     let dt = rdt * S.timeScale;
     if (S.freeze > 0) { S.freeze -= rdt; dt = 0; }
     S.t += dt;
+    dtGlobal = dt;
 
     updateTweens(rdt);
     ambient(dt);
@@ -915,6 +917,12 @@ const FX = (() => {
     const sx = sh * 22 * S.u * (Math.random() * 2 - 1);
     const sy = sh * 22 * S.u * (Math.random() * 2 - 1);
     c.translate(sx, sy);
+    const cam = S.cam;
+    if (cam.z !== 1) {
+      c.translate(S.W / 2, S.H * 0.45);
+      c.scale(cam.z, cam.z);
+      c.translate(-(cam.x || S.W / 2), -(cam.y || S.H * 0.45));
+    }
 
     if (bgCanvas) {
       c.drawImage(bgCanvas, -12, -12, S.W + 24, S.H + 24);
@@ -992,17 +1000,35 @@ const FX = (() => {
       c.fill();
     }
     c.globalAlpha = e.alpha === undefined ? 1 : e.alpha;
+    if (e.aura && e.aura !== 'none') drawAura(c, e, x, y, sc);
     c.save();
+    if (e.tint) c.filter = e.tint;
     c.translate(x, y);
     if (e.rot) c.rotate(e.rot);
     c.scale(sc * (e.face || 1) * (e.sx || 1), sc * (e.sy || 1));
     FIG._flash = e.flash;
     fig(c, e, S.t);
     FIG._flash = 0;
+    c.filter = 'none';
     c.restore();
     c.globalAlpha = 1;
   }
 
+  function drawAura(c, e, x, y, sc) {
+    const t = S.t;
+    const cols = e.aura === 'gold' ? ['#ffd27a', '#fff2c0'] : e.aura === 'shadow' ? ['#8a4aff', '#c890ff'] : ['#ff6a6a', '#ffd27a', '#9cffb8', '#8fd8ff', '#c890ff'];
+    const col = e.aura === 'prism' ? cols[Math.floor(t * 2) % cols.length] : cols[0];
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const r = 70 * sc * (1 + Math.sin(t * 2) * 0.05);
+    c.globalAlpha *= 0.35;
+    c.drawImage(glow(col), x - r, y - 50 * sc - r * 1.2, r * 2, r * 2.4);
+    c.restore();
+    if (Math.random() < 0.25 && dtGlobal > 0) {
+      spawn({ x: x + rnd(-22, 22) * sc, y: y - rnd(0, 90) * sc, vy: rnd(-50, -20) * S.u, life: rnd(0.6, 1.2), size: rnd(1.5, 2.8) * S.u, color: e.aura === 'prism' ? cols[(Math.random() * cols.length) | 0] : cols[(Math.random() * 2) | 0], type: e.aura === 'shadow' ? 'square' : 'glow', rot: Math.random() * 3, alpha: 0.8 });
+    }
+  }
+  let dtGlobal = 0;
   window.addEventListener('resize', resize);
   resize();
   requestAnimationFrame(frame);
