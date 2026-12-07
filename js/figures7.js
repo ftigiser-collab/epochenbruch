@@ -162,6 +162,17 @@
     for (let k = 0; k < 5; k++) poly(c, [[-5 + k * 3, -81], [-4 + k * 3, -90 - Math.sin(t * 3 + k) * 1], [-2 + k * 3, -81]], '#c83a2a', null);
     c.restore();
   };
+  function wlWeapon(c, e, t) {
+    const W = e.gearW;
+    c.save(); c.translate(PIV[0], PIV[1]); c.rotate(e.sword === undefined ? 0.35 : e.sword);
+    rrect(c, -1.8, -40, 3.6, 50, 1, '#5a5a52', '#a0a090', 1);
+    if (W === 'saw') { rrect(c, -6, -56, 12, 26, 3, '#c83a2a', '#ff9a6a', 1.2); for (let k = 0; k < 6; k++) poly(c, [[6, -54 + k * 4], [9, -52 + k * 4], [6, -50 + k * 4]], '#d0d0d0', null); }
+    else if (W === 'tesla') { poly(c, [[-2.5, -40], [2.5, -40], [2, -78], [0, -84], [-2, -78]], '#bfe8ff', '#ffffff', 1); glowDot(c, 0, -62, 20, '#4ab8ff', 0.7); }
+    else { rrect(c, -12, -56, 24, 16, 3, W === 'atom' ? '#3a5a2a' : '#6a6a62', W === 'atom' ? '#c8ff6a' : '#c0c0b0', 1.4); if (W === 'atom') glowDot(c, 0, -48, 22, '#9aff4a', 0.8); }
+    const g = e.swordGlow || 0;
+    if (g > 0.01) glowDot(c, 0, -50, 20 + g * 20, '#c8ff6a', g);
+    c.restore();
+  }
   FIG.wl_vorhut = (c, e, t) => {
     const br = Math.sin(t * 1.8) * 1.2;
     const W = e.gearW, A = e.gearA;
@@ -173,15 +184,6 @@
     // Reaktor-Rucksack
     rrect(c, -26, -80, 12, 36, 4, '#5a5446', '#a8a080', 1.2);
     glowDot(c, -20, -62, 12, A === 'reactor' ? '#4ab8ff' : '#c8ff6a', 0.6 + Math.sin(t * 4) * 0.2);
-    // Waffe (hinter dem Schild)
-    c.save(); c.translate(-6, -57); c.rotate(e.sword === undefined ? 0.35 : e.sword);
-    rrect(c, -1.8, -40, 3.6, 50, 1, '#5a5a52', '#a0a090', 1);
-    if (W === 'saw') { rrect(c, -6, -56, 12, 26, 3, '#c83a2a', '#ff9a6a', 1.2); for (let k = 0; k < 6; k++) poly(c, [[6, -54 + k * 4], [9, -52 + k * 4], [6, -50 + k * 4]], '#d0d0d0', null); }
-    else if (W === 'tesla') { poly(c, [[-2.5, -40], [2.5, -40], [2, -78], [0, -84], [-2, -78]], '#bfe8ff', '#ffffff', 1); glowDot(c, 0, -62, 20, '#4ab8ff', 0.7); }
-    else { rrect(c, -12, -56, 24, 16, 3, W === 'atom' ? '#3a5a2a' : '#6a6a62', W === 'atom' ? '#c8ff6a' : '#c0c0b0', 1.4); if (W === 'atom') glowDot(c, 0, -48, 22, '#9aff4a', 0.8); }
-    const g = e.swordGlow || 0;
-    if (g > 0.01) glowDot(c, 0, -50, 20 + g * 20, '#c8ff6a', g);
-    c.restore();
     // Rumpf aus Schrottplatten
     rrect(c, -16, -72, 32, 42, 8, A === 'lead' ? '#5a5e66' : '#6a604a', A === 'lead' ? '#c0c8d8' : '#c8b88a', 1.8);
     rrect(c, -12, -66, 12, 14, 2, '#7a6a4a', '#d8c898', 1); rrect(c, 2, -64, 12, 12, 2, '#5a5040', '#a89a78', 1);
@@ -199,6 +201,7 @@
     poly(c, [[6, -70], [28, -68], [30, -26], [8, -22]], '#8a3a24', '#e0a070', 1.8);
     rrect(c, 10, -64, 16, 14, 2, 'rgba(160,200,200,0.35)', '#e0a070', 1);
     line(c, 12, -40, 24, -40, '#c8c8c8', 2);
+    FIG._weaponArm(c, e, t, wlWeapon, '#6a604a', '#c8b88a', '#3a3428');
     c.restore();
   };
   for (const cls of ['schuetze', 'arkanist', 'schatten']) {
