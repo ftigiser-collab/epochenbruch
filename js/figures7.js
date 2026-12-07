@@ -201,7 +201,7 @@
     poly(c, [[6, -70], [28, -68], [30, -26], [8, -22]], '#8a3a24', '#e0a070', 1.8);
     rrect(c, 10, -64, 16, 14, 2, 'rgba(160,200,200,0.35)', '#e0a070', 1);
     line(c, 12, -40, 24, -40, '#c8c8c8', 2);
-    FIG._weaponArm(c, e, t, wlWeapon, '#6a604a', '#c8b88a', '#3a3428');
+    FIG._weaponArm(c, e, t, wlWeapon, '#6a604a', '#c8b88a', '#3a3428', [-15, -69]);
     c.restore();
   };
   for (const cls of ['schuetze', 'arkanist', 'schatten']) {

@@ -31,13 +31,16 @@
   /* Waffenhand vorne: Arm von der vorderen Schulter, Waffe, Handschuh – als oberste Ebene */
   const VP = [16, -50];
   FIG.pivot = Object.assign(FIG.pivot || {}, { knight: VP, diver: VP, breacher: VP, exo: VP, chrome: [13, -60], wl_vorhut: VP });
-  function weaponArm(c, e, t, wfn, col, colS, glove) {
+  function weaponArm(c, e, t, wfn, col, colS, glove, sh = [-12, -60]) {
     const a = e.sword === undefined ? 0.35 : e.sword;
     const hx = VP[0] - Math.sin(a) * 1.5, hy = VP[1] + Math.cos(a) * 1.5;
+    // Ellbogen vor dem Bauch, folgt leicht der Waffenhaltung
+    const ex = 3 + Math.sin(a) * 2, ey = -46 + Math.cos(a) * 1.5;
     c.lineCap = 'round';
-    line(c, 8, -62, 12, -48, colS, 8.6); line(c, 12, -48, hx, hy, colS, 7.6);
-    line(c, 8, -62, 12, -48, col, 6.6); line(c, 12, -48, hx, hy, col, 5.6);
-    circ(c, 9, -61, 4.6, col, colS, 1);
+    circ(c, sh[0], sh[1], 5.4, col, colS, 1.1);
+    line(c, sh[0], sh[1], ex, ey, colS, 8.6); line(c, ex, ey, hx, hy, colS, 7.6);
+    line(c, sh[0], sh[1], ex, ey, col, 6.6); line(c, ex, ey, hx, hy, col, 5.6);
+    circ(c, ex, ey, 3.4, col, colS, 0.9);
     wfn(c, e, t);
     rrect(c, hx - 4, hy - 4, 8, 8, 2.6, glove || col, colS, 1);
   }
@@ -129,7 +132,7 @@
     line(c, 10, -52, 24, -52, '#e2c47c', 2.2);
     if (A === 'spikes') spikes(c, [[7, -66, -2.4], [27, -66, -0.7], [28, -50, 0], [6, -50, 3.14], [17, -21, 1.57]], '#d8d0c0', 6);
     if (g > 0.01) poly(c, [[7, -67], [27, -67], [28, -48], [17, -20], [6, -48]], null, '#bfe6ff', 1.2 + g * 2);
-    weaponArm(c, e, t, knightWeapon, plate, plateS, gold ? '#c09a3a' : '#2a3248');
+    weaponArm(c, e, t, knightWeapon, plate, plateS, gold ? '#c09a3a' : '#2a3248', [-12, -59]);
     c.restore();
   };
 
@@ -214,7 +217,7 @@
     rrect(c, 9, -62, 18, 32, 4, brass ? '#c8962e' : '#6a5030', '#f0c070', 1.6);
     for (let i = 0; i < 3; i++) circ(c, 18, -56 + i * 10, 1.4, '#ffe0a0', null);
     if (g > 0.01) rrect(c, 9, -62, 18, 32, 4, null, '#fff0c0', 1.2 + g * 2);
-    weaponArm(c, e, t, diverWeapon, body, bodyS, '#4a3420');
+    weaponArm(c, e, t, diverWeapon, body, bodyS, '#4a3420', [-8, -60]);
     c.restore();
   };
 
@@ -288,7 +291,7 @@
     }
     if (A === 'era') for (let i = 0; i < 6; i++) rrect(c, 11 + (i % 2) * 8, -64 + Math.floor(i / 2) * 14, 7, 10, 1, '#4a4e3a', '#d0d4b0', 0.8);
     if (g > 0.01) rrect(c, 9, -80, 20, 68, 3, null, '#f0ffd0', 1.2 + g * 2);
-    weaponArm(c, e, t, breacherWeapon, '#3a4030', '#a0a880', '#1e2018');
+    weaponArm(c, e, t, breacherWeapon, '#3a4030', '#a0a880', '#1e2018', [-13, -63]);
     c.restore();
   };
 
@@ -371,7 +374,9 @@
       c.strokeStyle = `rgba(120,255,255,${0.7 * g})`; c.lineWidth = 2;
       c.beginPath(); c.ellipse(26, -46, 8, 30, 0, -1.4, 1.4); c.stroke(); c.restore();
     }
-    c.lineCap = 'round'; circ(c, 13, -62, 5, m, ms, 1.2);
+    c.lineCap = 'round'; circ(c, -6, -61, 5.4, m, ms, 1.2);
+    line(c, -6, -61, 13, -60, ms, 8.6); line(c, -6, -61, 13, -60, m, 6.6);
+    circ(c, 13, -60, 4, m, ms, 1);
     chromeWeapon(c, e, t);
     c.restore();
   };
@@ -457,7 +462,7 @@
     c.beginPath(); c.ellipse(28, -46, 7 + g * 3, 30 + g * 4, 0, 0, Math.PI * 2); c.fill(); c.stroke();
     c.restore();
     if (g > 0.01) glowDot(c, 28, -46, 46 + g * 20, '#46b8ff', g * 0.8);
-    weaponArm(c, e, t, exoWeapon, m, ms, '#3a4458');
+    weaponArm(c, e, t, exoWeapon, m, ms, '#3a4458', [-14, -70]);
     c.restore();
   };
 })();
